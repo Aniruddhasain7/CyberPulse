@@ -1,215 +1,340 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
-  ArrowRight,
-  Ban,
   Terminal,
+  Activity,
+  Cpu,
+  Layers,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   ShieldCheck,
-  Copy,
-  Check,
+  ShieldAlert,
+  Search,
 } from 'lucide-react';
+import { fetchFlowDetail } from '../services/api';
 
-export default function PacketModal({ flow, onClose, onBlockIp, onWhitelistIp }) {
-  const [copied, setCopied] = useState(false);
+export default function PacketModal({ flow, onClose }) {
+  const [detailedFlow, setDetailedFlow] = useState(flow);
+  const [showFeatures, setShowFeatures] = useState(false);
+  const [featureSearch, setFeatureSearch] = useState('');
 
-  if (!flow) return null;
+  useEffect(() => {
+    if (flow?.id) {
+      setDetailedFlow(flow);
+      fetchFlowDetail(flow.id)
+        .then((data) => {
+          if (data && !data.error) {
+            setDetailedFlow(data);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [flow]);
 
-  const isSuspicious = flow.status === 'Suspicious' || flow.status === 'Malicious';
-  const isWhitelisted = flow.status === 'Whitelisted';
-  const isBlocked = flow.status === 'Blocked';
+  if (!detailedFlow) return null;
 
-  const hexDump = [
-    { offset: '0000', hex: '45 00 00 3c 1c 46 40 00 40 06 b1 e6 c0 a8 01 69', ascii: 'E..<.F@.@...i' },
-    { offset: '0010', hex: '8e fa be 2e d4 2b 01 bb 9a b1 2c 40 00 00 00 00', ascii: '.....+....,@....' },
-    { offset: '0020', hex: 'a0 02 72 10 3a 4a 00 00 02 04 05 b4 04 02 08 0a', ascii: '..r.:J..........' },
-    { offset: '0030', hex: '6a 89 d3 12 00 00 00 00 01 03 03 07 55 4e 49 4f', ascii: 'j...........UNIO' },
-    { offset: '0040', hex: '4e 20 53 45 4c 45 43 54 20 2a 20 46 52 4f 4d 20', ascii: 'N SELECT * FROM ' },
-  ];
+  const current = detailedFlow;
+  const isIntrusion = current.is_intrusion || (current.prediction && current.prediction.toLowerCase() !== 'benign');
+  const features = current.features || {};
+  const featureEntries = Object.entries(features);
 
-  const handleCopyHex = () => {
-    const raw = hexDump.map((h) => `${h.offset}  ${h.hex}  |${h.ascii}|`).join('\n');
-    navigator.clipboard.writeText(raw);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const filteredFeatures = featureEntries.filter(([k]) =>
+    k.toLowerCase().includes(featureSearch.toLowerCase())
+  );
+
+  const formatBytes = (b) => {
+    if (b === undefined || b === null) return '0 B';
+    if (b < 1024) return `${b} B`;
+    if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+    return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  };
+
+  const tcpFlags = current.tcp_flags || {
+    syn: current.syn_count || 0,
+    ack: current.ack_count || 0,
+    fin: current.fin_count || 0,
+    rst: current.rst_count || 0,
+    psh: current.psh_count || 0,
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-2xl bg-[#070a10] border border-cyan-500/40 rounded-2xl shadow-[0_0_50px_rgba(0,240,255,0.2)] overflow-hidden flex flex-col max-h-[90vh]">
-
-        <div className="p-4 sm:p-5 border-b border-cyan-500/20 bg-[#090d16] flex items-center justify-between">
-          <div className="flex items-center gap-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
+      <div className="relative w-full max-w-3xl bg-[#070b14] border border-cyan-500/40 rounded-2xl shadow-[0_0_60px_rgba(0,240,255,0.25)] overflow-hidden flex flex-col max-h-[90vh] font-mono text-xs">
+        <div className="p-4 sm:p-5 border-b border-cyan-500/20 bg-[#090e18] flex items-center justify-between">
+          <div className="flex items-center gap-3 min-w-0">
             <div
-              className={`p-2 rounded-xl border ${
-                isSuspicious
-                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
-                  : isWhitelisted
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                  : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400'
+              className={`p-2.5 rounded-xl border shrink-0 ${
+                isIntrusion
+                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.3)]'
+                  : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
               }`}
             >
-              <Terminal className="w-5 h-5" />
+              {isIntrusion ? <ShieldAlert className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white tracking-wide font-mono">
-                  DEEP PACKET INSPECTION: #{flow.id || 'LIVE'}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-base font-bold text-white tracking-wide font-orbitron truncate">
+                  FLOW INSPECTION: #{current.id || 'LIVE'}
                 </h3>
                 <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
-                    isSuspicious
-                      ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
-                      : isWhitelisted
-                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                      : isBlocked
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                      : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                    isIntrusion
+                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-[0_0_8px_rgba(244,63,94,0.3)]'
+                      : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-[0_0_8px_rgba(16,185,129,0.3)]'
                   }`}
                 >
-                  {flow.status || 'Normal'}
+                  {isIntrusion ? current.prediction : 'Normal Traffic'}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-mono">
-                Captured: {flow.timestamp ? new Date(flow.timestamp).toLocaleString() : 'Active session'}
+              <p className="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+                <Clock className="w-3 h-3 text-cyan-400" />
+                <span>
+                  {current.timestamp ? new Date(current.timestamp).toLocaleString() : 'Active session'}
+                </span>
               </p>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0 ml-2"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-5 text-xs font-mono">
-
-          <div className="p-4 rounded-xl bg-[#030508] border border-cyan-500/20 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="text-center sm:text-left">
-              <span className="text-[10px] text-slate-500 uppercase font-semibold">Source IP & Port</span>
-              <div className="text-sm font-bold text-cyan-300">
-                {flow.source_ip}:{flow.source_port || 'ANY'}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 text-cyan-400 font-bold px-3 py-1 rounded-full bg-cyan-950/40 border border-cyan-500/30">
-              <span>{flow.protocol || 'TCP'}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </div>
-
-            <div className="text-center sm:text-right">
-              <span className="text-[10px] text-slate-500 uppercase font-semibold">Destination IP & Port</span>
-              <div className="text-sm font-bold text-slate-200">
-                {flow.destination_ip}:{flow.destination_port || 'ANY'}
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
-              OSI PROTOCOL STACK HEADERS
-            </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-lg bg-[#05070c] border border-slate-800">
-                <span className="text-slate-500 text-[10px] block">LAYER 2 (DATA LINK)</span>
-                <span className="text-slate-300 font-semibold text-[11px] block truncate">
-                  MAC: 52:54:00:12:34:56
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
+          <div className="p-4 rounded-xl bg-[#030508] border border-cyan-500/25 space-y-3">
+            <span className="text-[10px] uppercase font-bold text-cyan-400 tracking-wider flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5" />
+              1. 5-Tuple Connection
+            </span>
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 pt-1">
+              <div className="col-span-2">
+                <span className="text-[10px] text-slate-500 block">SOURCE IP : PORT</span>
+                <span className="text-cyan-300 font-bold text-xs break-all">
+                  {current.source_ip}:{current.source_port || 'ANY'}
                 </span>
-                <span className="text-slate-500 text-[10px]">Ethernet II</span>
               </div>
-
-              <div className="p-3 rounded-lg bg-[#05070c] border border-slate-800">
-                <span className="text-slate-500 text-[10px] block">LAYER 3 (NETWORK)</span>
-                <span className="text-cyan-300 font-semibold text-[11px] block">
-                  IPv4 TTL: 64
+              <div className="col-span-2">
+                <span className="text-[10px] text-slate-500 block">DESTINATION IP : PORT</span>
+                <span className="text-slate-200 font-bold text-xs break-all">
+                  {current.destination_ip}:{current.destination_port || 'ANY'}
                 </span>
-                <span className="text-slate-500 text-[10px]">Checksum: 0xb1e6</span>
               </div>
-
-              <div className="p-3 rounded-lg bg-[#05070c] border border-slate-800">
-                <span className="text-slate-500 text-[10px] block">LAYER 4 (TRANSPORT)</span>
-                <span className="text-amber-400 font-semibold text-[11px] block">
-                  Flags: SYN, PSH, ACK
+              <div>
+                <span className="text-[10px] text-slate-500 block">PROTOCOL</span>
+                <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-bold text-[11px] inline-block mt-0.5">
+                  {current.protocol || 'TCP'}
                 </span>
-                <span className="text-slate-500 text-[10px]">Win: 29200</span>
               </div>
-
-              <div className="p-3 rounded-lg bg-[#05070c] border border-slate-800">
-                <span className="text-slate-500 text-[10px] block">FLOW TELEMETRY</span>
-                <span className="text-emerald-400 font-semibold text-[11px] block">
-                  {flow.packet_count ? flow.packet_count.toLocaleString() : 1} pkts
-                </span>
-                <span className="text-slate-500 text-[10px]">
-                  {flow.byte_count ? `${(flow.byte_count / 1024).toFixed(1)} KB` : '1.2 KB'}
+              <div>
+                <span className="text-[10px] text-slate-500 block">DURATION</span>
+                <span className="text-slate-300 font-bold text-xs block mt-0.5">
+                  {(current.flow_duration ?? current.duration ?? 0).toFixed(4)}s
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400 text-xs font-semibold uppercase flex items-center gap-1.5">
-                <Terminal className="w-3.5 h-3.5 text-cyan-400" />
-                Raw Payload Hex Dump & ASCII Decoder
-              </span>
-              <button
-                onClick={handleCopyHex}
-                className="flex items-center gap-1 px-2 py-1 rounded bg-[#0b1322] border border-cyan-500/20 text-cyan-400 hover:text-white text-[10px] cursor-pointer"
-              >
-                {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                <span>{copied ? 'Copied' : 'Copy Hex'}</span>
-              </button>
+          <div className="p-4 rounded-xl bg-[#030508] border border-cyan-500/25 space-y-3">
+            <span className="text-[10px] uppercase font-bold text-cyan-400 tracking-wider flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5" />
+              2. Flow Traffic Telemetry
+            </span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+              <div className="p-2.5 rounded-lg bg-[#070b14] border border-slate-800">
+                <span className="text-[10px] text-slate-500 block">FORWARD PACKETS</span>
+                <span className="text-white font-bold text-sm">
+                  {(current.fwd_packets ?? current.packet_count ?? 1).toLocaleString()}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#070b14] border border-slate-800">
+                <span className="text-[10px] text-slate-500 block">BACKWARD PACKETS</span>
+                <span className="text-white font-bold text-sm">
+                  {(current.bwd_packets ?? 0).toLocaleString()}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#070b14] border border-slate-800">
+                <span className="text-[10px] text-slate-500 block">FORWARD BYTES</span>
+                <span className="text-cyan-300 font-bold text-sm">
+                  {formatBytes(current.fwd_bytes ?? current.source_bytes)}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#070b14] border border-slate-800">
+                <span className="text-[10px] text-slate-500 block">BACKWARD BYTES</span>
+                <span className="text-cyan-300 font-bold text-sm">
+                  {formatBytes(current.bwd_bytes ?? current.destination_bytes)}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#070b14] border border-slate-800">
+                <span className="text-[10px] text-slate-500 block">PACKETS / SEC</span>
+                <span className="text-emerald-400 font-bold text-sm">
+                  {(current.packet_rate || 0).toLocaleString()}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#070b14] border border-slate-800">
+                <span className="text-[10px] text-slate-500 block">BYTES / SEC</span>
+                <span className="text-purple-400 font-bold text-sm">
+                  {(current.byte_rate || 0).toLocaleString()}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#070b14] border border-slate-800 col-span-2">
+                <span className="text-[10px] text-slate-500 block">AVERAGE PACKET LENGTH</span>
+                <span className="text-white font-bold text-sm">
+                  {current.avg_packet_length || (current.packet_count ? Math.round(current.byte_count / current.packet_count) : 0)} Bytes
+                </span>
+              </div>
             </div>
+          </div>
 
-            <div className="p-3 rounded-xl bg-[#030508] border border-slate-800 font-mono text-[11px] overflow-x-auto select-all leading-relaxed">
-              {hexDump.map((line) => (
-                <div key={line.offset} className="flex gap-4">
-                  <span className="text-slate-600 select-none">{line.offset}</span>
-                  <span className="text-cyan-300/90">{line.hex}</span>
-                  <span className="text-slate-400 border-l border-slate-800 pl-3 select-text">
-                    |{line.ascii}|
-                  </span>
+          <div className="p-4 rounded-xl bg-[#030508] border border-cyan-500/25 space-y-3">
+            <span className="text-[10px] uppercase font-bold text-cyan-400 tracking-wider flex items-center gap-1.5">
+              <Terminal className="w-3.5 h-3.5" />
+              3. TCP Control Flags
+            </span>
+            <div className="grid grid-cols-5 gap-2.5 pt-1">
+              {[
+                { name: 'SYN', count: tcpFlags.syn },
+                { name: 'ACK', count: tcpFlags.ack },
+                { name: 'FIN', count: tcpFlags.fin },
+                { name: 'RST', count: tcpFlags.rst },
+                { name: 'PSH', count: tcpFlags.psh },
+              ].map((flag) => (
+                <div
+                  key={flag.name}
+                  className={`p-2.5 rounded-xl border text-center transition-all ${
+                    flag.count > 0
+                      ? 'bg-cyan-500/15 border-cyan-400 text-cyan-300 shadow-[0_0_8px_rgba(0,240,255,0.2)]'
+                      : 'bg-[#070b14] border-slate-800 text-slate-500'
+                  }`}
+                >
+                  <span className="text-[10px] block font-bold">{flag.name}</span>
+                  <span className="text-xs font-black mt-0.5 block">{flag.count}</span>
                 </div>
               ))}
             </div>
           </div>
-        </div>
 
-        <div className="p-4 bg-[#050810] border-t border-cyan-500/20 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            {onBlockIp && (
-              <button
-                onClick={() => {
-                  onBlockIp(flow.source_ip, `Administrative isolation from packet #${flow.id}`);
-                  onClose();
-                }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 hover:bg-rose-500/25 hover:border-rose-400 font-bold transition-all cursor-pointer"
-              >
-                <Ban className="w-3.5 h-3.5" />
-                <span>Block Source IP</span>
-              </button>
-            )}
+          <div className="p-4 rounded-xl bg-[#030508] border border-cyan-500/25 space-y-3">
+            <span className="text-[10px] uppercase font-bold text-cyan-400 tracking-wider flex items-center gap-1.5">
+              <Cpu className="w-3.5 h-3.5" />
+              4. AI Model Inference
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div className="p-3 rounded-lg bg-[#070b14] border border-slate-800">
+                <span className="text-[10px] text-slate-500 block">PREDICTION / CLASS</span>
+                <span
+                  className={`text-sm font-bold block mt-1 ${
+                    isIntrusion ? 'text-rose-400' : 'text-emerald-400'
+                  }`}
+                >
+                  {current.prediction || 'Benign'}
+                </span>
+              </div>
+              <div className="p-3 rounded-lg bg-[#070b14] border border-slate-800">
+                <span className="text-[10px] text-slate-500 block">AI CONFIDENCE SCORE</span>
+                <span className="text-white font-bold text-sm block mt-1">
+                  {Math.round((current.confidence || 0.95) * 1000) / 10}%
+                </span>
+              </div>
+              <div className="p-3 rounded-lg bg-[#070b14] border border-slate-800">
+                <span className="text-[10px] text-slate-500 block">DETECTION TIME</span>
+                <span className="text-slate-300 font-bold text-xs block mt-1 truncate">
+                  {current.timestamp ? new Date(current.timestamp).toLocaleTimeString() : 'Current'}
+                </span>
+              </div>
+            </div>
+          </div>
 
-            {onWhitelistIp && (
-              <button
-                onClick={() => {
-                  onWhitelistIp(flow.source_ip, `Whitelisted from packet #${flow.id}`);
-                  onClose();
-                }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 hover:border-emerald-400 font-bold transition-all cursor-pointer"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Add to Whitelist</span>
-              </button>
+          <div className="border border-cyan-500/20 rounded-xl overflow-hidden bg-[#030508]">
+            <button
+              type="button"
+              onClick={() => setShowFeatures(!showFeatures)}
+              className="w-full p-3.5 flex items-center justify-between text-left hover:bg-cyan-500/5 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-cyan-400" />
+                <span className="text-xs font-bold text-white tracking-wide">
+                  VIEW MODEL FEATURES (77 Flow Features)
+                </span>
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                  {featureEntries.length > 0 ? featureEntries.length : 77} Features
+                </span>
+              </div>
+              {showFeatures ? (
+                <ChevronUp className="w-4 h-4 text-cyan-400" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-slate-400" />
+              )}
+            </button>
+
+            {showFeatures && (
+              <div className="p-4 border-t border-cyan-500/15 space-y-3 bg-[#050810]">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-[11px] text-slate-400 font-sans">
+                    Computed CIC-IDS2017 flow-level statistical features preprocessed via StandardScaler for ONNX classifier inference.
+                  </p>
+                  <div className="relative w-48 shrink-0">
+                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-cyan-400" />
+                    <input
+                      type="text"
+                      placeholder="Filter features..."
+                      value={featureSearch}
+                      onChange={(e) => setFeatureSearch(e.target.value)}
+                      className="w-full bg-[#030508] border border-cyan-500/30 rounded-lg pl-8 pr-2 py-1 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                    />
+                  </div>
+                </div>
+
+                {filteredFeatures.length > 0 ? (
+                  <div className="max-h-60 overflow-y-auto rounded-lg border border-slate-800 divide-y divide-slate-800/60 bg-[#030508]">
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="bg-[#070b14] text-cyan-400 sticky top-0 border-b border-slate-800">
+                          <th className="py-2 px-3 font-semibold">#</th>
+                          <th className="py-2 px-3 font-semibold">FEATURE NAME</th>
+                          <th className="py-2 px-3 font-semibold text-right">VALUE</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/40 text-slate-300">
+                        {filteredFeatures.map(([featKey, featVal], idx) => (
+                          <tr key={featKey} className="hover:bg-cyan-500/5">
+                            <td className="py-1.5 px-3 text-slate-500 w-10">{idx + 1}</td>
+                            <td className="py-1.5 px-3 text-slate-300 font-medium">{featKey}</td>
+                            <td className="py-1.5 px-3 text-right font-bold text-cyan-300">
+                              {typeof featVal === 'number' ? (
+                                Number.isInteger(featVal) ? featVal : featVal.toFixed(4)
+                              ) : (
+                                String(featVal)
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="py-6 text-center text-slate-500">
+                    No features match filter.
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
+        </div>
+
+        <div className="p-4 bg-[#050810] border-t border-cyan-500/20 flex items-center justify-between">
+          <span className="text-[11px] text-slate-500 font-sans">
+            AI-NIDS Inspection • IDS Only (Non-blocking observation)
+          </span>
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition-colors cursor-pointer"
+            className="px-5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-bold transition-colors cursor-pointer"
           >
-            Close
+            Close Flow
           </button>
         </div>
       </div>

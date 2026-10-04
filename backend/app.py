@@ -10,14 +10,8 @@ from database.connection import db
 
 from models import (
     MonitoringSession,
-    AttackType,
-    TrafficFlow,
-    Alert,
-    BlockedIp,
-    WhitelistIp,
-    SystemSettings,
-    seed_default_ips,
     get_or_create_settings,
+    seed_default_attack_types,
 )
 
 from routes.monitoring_routes import monitoring_bp
@@ -34,11 +28,14 @@ def create_app():
 
     with app.app_context():
         db.create_all()
+        seed_default_attack_types()
         from capture.packet_capture import reset_capture_state
         reset_capture_state()
-        MonitoringSession.query.filter_by(status="Running").update({"status": "Stopped"})
-        db.session.commit()
-        seed_default_ips()
+        try:
+            MonitoringSession.query.filter_by(status="Running").update({"status": "Stopped"})
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
         get_or_create_settings()
 
     app.register_blueprint(monitoring_bp)
@@ -48,11 +45,16 @@ def create_app():
 
     @app.get("/")
     def home():
-        return {"message": "CyberPulse NIDS backend is running", "status": "success"}
+        return {
+            "name": "CyberPulse AI-Based Network Intrusion Detection System",
+            "message": "CyberPulse NIDS backend is running",
+            "status": "success",
+            "mode": "IDS ONLY (Observe -> Analyze -> Detect -> Alert -> Store)"
+        }
 
     @app.get("/api/health")
     def health():
-        return {"status": "healthy"}
+        return {"status": "healthy", "service": "CyberPulse NIDS"}
 
     return app
 

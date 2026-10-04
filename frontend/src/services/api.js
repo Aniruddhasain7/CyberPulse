@@ -1,6 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL
-  ? `${import.meta.env.VITE_API_BASE_URL.replace(/\/$/, "")}/api`
-  : "/api";
+const API_BASE = "/api";
 
 async function requestJson(url, options = {}) {
   const controller = new AbortController();
@@ -10,7 +8,8 @@ async function requestJson(url, options = {}) {
     res = await fetch(url, { signal: controller.signal, ...options });
   } catch (err) {
     clearTimeout(timeoutId);
-    if (err.name === "AbortError") throw new Error("Request timed out. Backend may be busy.");
+    if (err.name === "AbortError")
+      throw new Error("Request timed out. Backend may be busy.");
     throw new Error("Backend server is offline or unreachable.");
   }
   clearTimeout(timeoutId);
@@ -18,11 +17,11 @@ async function requestJson(url, options = {}) {
   let data = null;
   try {
     data = await res.json();
-  } catch {
-  }
+  } catch {}
 
   if (!res.ok) {
-    const errorMsg = data?.error || data?.message || `Server returned HTTP ${res.status}`;
+    const errorMsg =
+      data?.error || data?.message || `Server returned HTTP ${res.status}`;
     const error = new Error(errorMsg);
     error.status = res.status;
     error.data = data;
@@ -36,7 +35,9 @@ export async function checkBackendHealth() {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 6000);
-    const res = await fetch(`${API_BASE}/health`, { signal: controller.signal });
+    const res = await fetch(`${API_BASE}/health`, {
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
     if (!res.ok) return { online: false, status: "error" };
     const data = await res.json();
@@ -46,13 +47,21 @@ export async function checkBackendHealth() {
   }
 }
 
-export async function fetchDashboardStats() {
-  return await requestJson(`${API_BASE}/system/dashboard`);
+export async function fetchSystemStatus() {
+  return await requestJson(`${API_BASE}/status`);
+}
+
+export async function fetchStatistics() {
+  return await requestJson(`${API_BASE}/statistics`);
 }
 
 export async function fetchTraffic(limit = 100) {
   const data = await requestJson(`${API_BASE}/traffic?limit=${limit}`);
-  return Array.isArray(data) ? data : data?.traffic || [];
+  return Array.isArray(data) ? data : data?.flows || data?.traffic || [];
+}
+
+export async function fetchFlowDetail(id) {
+  return await requestJson(`${API_BASE}/flows/${id}`);
 }
 
 export async function clearTraffic() {
@@ -60,11 +69,16 @@ export async function clearTraffic() {
 }
 
 export async function fetchAlerts(status = "", limit = 100) {
-  const url = status
-    ? `${API_BASE}/alerts?status=${encodeURIComponent(status)}&limit=${limit}`
-    : `${API_BASE}/alerts?limit=${limit}`;
+  const url =
+    status && status !== "ALL"
+      ? `${API_BASE}/alerts?status=${encodeURIComponent(status)}&limit=${limit}`
+      : `${API_BASE}/alerts?limit=${limit}`;
   const data = await requestJson(url);
   return Array.isArray(data) ? data : data?.alerts || [];
+}
+
+export async function fetchAlertDetail(id) {
+  return await requestJson(`${API_BASE}/alerts/${id}`);
 }
 
 export async function resolveAlert(id) {
@@ -101,71 +115,17 @@ export async function clearAllAlerts() {
   return await requestJson(`${API_BASE}/alerts`, { method: "DELETE" });
 }
 
-export async function clearAllLogs() {
-  return await requestJson(`${API_BASE}/system/logs`, { method: "DELETE" });
-}
-
-export async function simulateAttackApi(scenario = "SYN_FLOOD") {
-  return await requestJson(`${API_BASE}/alerts/simulate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ scenario }),
-  });
-}
-
-export async function fetchBlockedIps() {
-  const data = await requestJson(`${API_BASE}/system/blocked`);
-  return Array.isArray(data) ? data : data?.blocked || [];
-}
-
-export async function apiBlockIp({ ip, reason, packets_dropped = 0 }) {
-  return await requestJson(`${API_BASE}/system/blocked`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ip, reason, packets_dropped }),
-  });
-}
-
-export async function apiUnblockIp(ip) {
-  return await requestJson(`${API_BASE}/system/blocked/${encodeURIComponent(ip)}`, {
-    method: "DELETE",
-  });
-}
-
-export async function apiClearBlockedIps() {
-  return await requestJson(`${API_BASE}/system/blocked`, { method: "DELETE" });
-}
-
-export async function fetchWhitelistIps() {
-  const data = await requestJson(`${API_BASE}/system/whitelist`);
-  return Array.isArray(data) ? data : data?.whitelist || [];
-}
-
-export async function apiAddWhitelistIp({ ip, label }) {
-  return await requestJson(`${API_BASE}/system/whitelist`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ip, label }),
-  });
-}
-
-export async function apiRemoveWhitelistIp(ip) {
-  return await requestJson(`${API_BASE}/system/whitelist/${encodeURIComponent(ip)}`, {
-    method: "DELETE",
-  });
-}
-
-export async function apiClearWhitelist() {
-  return await requestJson(`${API_BASE}/system/whitelist`, { method: "DELETE" });
+export async function fetchModelInfo() {
+  return await requestJson(`${API_BASE}/model`);
 }
 
 export async function fetchSettings() {
-  const data = await requestJson(`${API_BASE}/system/settings`);
+  const data = await requestJson(`${API_BASE}/settings`);
   return data?.settings || data;
 }
 
 export async function apiSaveSettings(settings) {
-  return await requestJson(`${API_BASE}/system/settings`, {
+  return await requestJson(`${API_BASE}/settings`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(settings),
@@ -173,11 +133,11 @@ export async function apiSaveSettings(settings) {
 }
 
 export async function apiResetSettings() {
-  return await requestJson(`${API_BASE}/system/settings/reset`, { method: "POST" });
+  return await requestJson(`${API_BASE}/settings/reset`, { method: "POST" });
 }
 
 export async function startMonitoring(interfaceName = "default") {
-  return await requestJson(`${API_BASE}/monitoring/start`, {
+  return await requestJson(`${API_BASE}/sniffer/start`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ interface: interfaceName }),
@@ -185,12 +145,12 @@ export async function startMonitoring(interfaceName = "default") {
 }
 
 export async function stopMonitoring() {
-  return await requestJson(`${API_BASE}/monitoring/stop`, { method: "POST" });
+  return await requestJson(`${API_BASE}/sniffer/stop`, { method: "POST" });
 }
 
 export async function fetchMonitoringStatus() {
   try {
-    const res = await fetch(`${API_BASE}/monitoring/status`);
+    const res = await fetch(`${API_BASE}/status`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } catch (err) {

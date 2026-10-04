@@ -3,11 +3,11 @@ import {
   LayoutDashboard,
   Activity,
   ShieldAlert,
+  Cpu,
   Settings,
   Radio,
   Play,
   Square,
-  Cpu,
   X,
 } from "lucide-react";
 
@@ -24,18 +24,16 @@ export default function Sidebar({
   sessionPackets = 0,
   totalPackets = 0,
   alertCount = 0,
-  blockedIpCount = 0,
 }) {
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "traffic", label: "Live Traffic", icon: Activity },
-    { id: "alerts", label: "Alerts & Response", icon: ShieldAlert },
+    { id: "alerts", label: "Intrusion Alerts", icon: ShieldAlert },
     { id: "settings", label: "NIDS Settings", icon: Settings },
   ];
 
   return (
     <>
-
       {isOpen && (
         <div
           onClick={onClose}
@@ -49,7 +47,6 @@ export default function Sidebar({
         }`}
       >
         <div>
-
           <div className="h-16 px-4 border-b border-cyan-500/20 flex items-center justify-between bg-[#050810]/70">
             <div className="flex items-center gap-2.5 select-none">
               <div className="shrink-0">
@@ -60,11 +57,11 @@ export default function Sidebar({
                 />
               </div>
               <div className="flex flex-col">
-                <span className="font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-blue-500 text-sm font-orbitron leading-none">
+                <span className="font-black tracking-widest text-transparent bg-clip-text bg-linear-to-r from-cyan-400 via-sky-300 to-blue-500 text-sm font-orbitron leading-none">
                   CYBERPULSE
                 </span>
-                <span className="text-slate-500 font-orbitron text-[8.5px] tracking-widest uppercase font-semibold mt-1">
-                  INTRUSION DETECTION SYSTEM
+                <span className="text-cyan-400/70 font-orbitron text-[8px] tracking-widest uppercase font-semibold mt-1">
+                  AI INTRUSION DETECTION
                 </span>
               </div>
             </div>
@@ -107,11 +104,6 @@ export default function Sidebar({
                       {alertCount}
                     </span>
                   )}
-                  {item.id === "firewall" && blockedIpCount > 0 && (
-                    <span className="ml-auto px-1.5 py-0.2 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold">
-                      {blockedIpCount}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -119,12 +111,11 @@ export default function Sidebar({
         </div>
 
         <div className="p-3 border-t border-cyan-500/20 bg-[#050810]/70 space-y-3">
-
           <div className="p-3 rounded-xl bg-[#070b14] border border-cyan-500/25 space-y-2.5 font-mono">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
                 <Radio className="w-3.5 h-3.5 text-cyan-400" />
-                <span>NIDS Sniffer</span>
+                <span>NIDS SNIFFER</span>
               </div>
               <span
                 className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
@@ -136,37 +127,21 @@ export default function Sidebar({
                 {isMonitoring && (
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 cyber-pulse-dot"></span>
                 )}
-                {isMonitoring ? "CAPTURING" : "STOPPED"}
-              </span>
-            </div>
-
-            <div className="text-[11px] text-slate-400 flex justify-between">
-              <span>Status:</span>
-              <span
-                className={
-                  isMonitoring ? "text-emerald-400 font-bold" : "text-slate-500"
-                }
-              >
-                {isMonitoring ? "Listening (Active)" : "Idle (Standby)"}
+                {isMonitoring ? "ACTIVE" : "IDLE"}
               </span>
             </div>
 
             <div className="space-y-1.5 pt-1 border-t border-cyan-500/15">
               <div className="text-[11px] text-slate-400 flex items-center justify-between">
-                <span className="flex items-center gap-1">
-                  {isMonitoring && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                  )}
-                  {isMonitoring ? "Live Packets:" : "Session Packets:"}
-                </span>
+                <span>Ingested Packets:</span>
                 <span className={`font-bold font-mono ${isMonitoring ? "text-emerald-400" : "text-cyan-300"}`}>
                   {(isMonitoring ? packetCount : Math.max(packetCount, sessionPackets)).toLocaleString()}
                 </span>
               </div>
 
               <div className="text-[11px] text-slate-400 flex items-center justify-between">
-                <span>Total Ingested:</span>
-                <span className="text-cyan-300 font-bold font-mono">
+                <span>Total Packets:</span>
+                <span className="text-slate-300 font-bold font-mono">
                   {Math.max(totalPackets, packetCount).toLocaleString()}
                 </span>
               </div>
@@ -175,7 +150,7 @@ export default function Sidebar({
             <button
               onClick={onToggleMonitoring}
               disabled={isTogglingMonitoring}
-              className={`w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all active:scale-95 shadow-lg ${
+              className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all active:scale-95 shadow-lg ${
                 isTogglingMonitoring
                   ? "bg-slate-700 text-slate-400 border border-slate-600 cursor-not-allowed opacity-75"
                   : isMonitoring
@@ -194,12 +169,12 @@ export default function Sidebar({
               ) : isMonitoring ? (
                 <>
                   <Square className="w-3.5 h-3.5 fill-current" />
-                  STOP MONITORING
+                  STOP CAPTURE
                 </>
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 fill-current" />
-                  START MONITORING
+                  START CAPTURE
                 </>
               )}
             </button>
@@ -208,7 +183,7 @@ export default function Sidebar({
           <div className="px-1 flex items-center justify-between text-[11px] font-mono text-slate-500">
             <span className="flex items-center gap-1 text-cyan-400">
               <Cpu className="w-3 h-3" />
-              NIDS ENGINE READY
+              IDS ONLY • NON-BLOCKING
             </span>
           </div>
         </div>

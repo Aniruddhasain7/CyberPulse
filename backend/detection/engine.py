@@ -1,4 +1,3 @@
-import math
 from pathlib import Path
 
 import joblib
@@ -26,6 +25,30 @@ DEFAULT_CLASSES = [
     "Web Attack - XSS",
 ]
 
+DEFAULT_77_FEATURES = [
+    "Protocol", "Flow Duration", "Total Fwd Packets", "Total Backward Packets",
+    "Fwd Packets Length Total", "Bwd Packets Length Total", "Fwd Packet Length Max",
+    "Fwd Packet Length Min", "Fwd Packet Length Mean", "Fwd Packet Length Std",
+    "Bwd Packet Length Max", "Bwd Packet Length Min", "Bwd Packet Length Mean",
+    "Bwd Packet Length Std", "Flow Bytes/s", "Flow Packets/s", "Flow IAT Mean",
+    "Flow IAT Std", "Flow IAT Max", "Flow IAT Min", "Fwd IAT Total",
+    "Fwd IAT Mean", "Fwd IAT Std", "Fwd IAT Max", "Fwd IAT Min", "Bwd IAT Total",
+    "Bwd IAT Mean", "Bwd IAT Std", "Bwd IAT Max", "Bwd IAT Min", "Fwd PSH Flags",
+    "Bwd PSH Flags", "Fwd URG Flags", "Bwd URG Flags", "Fwd Header Length",
+    "Bwd Header Length", "Fwd Packets/s", "Bwd Packets/s", "Packet Length Min",
+    "Packet Length Max", "Packet Length Mean", "Packet Length Std",
+    "Packet Length Variance", "FIN Flag Count", "SYN Flag Count", "RST Flag Count",
+    "PSH Flag Count", "ACK Flag Count", "URG Flag Count", "CWE Flag Count",
+    "ECE Flag Count", "Down/Up Ratio", "Avg Packet Size", "Avg Fwd Segment Size",
+    "Avg Bwd Segment Size", "Fwd Avg Bytes/Bulk", "Fwd Avg Packets/Bulk",
+    "Fwd Avg Bulk Rate", "Bwd Avg Bytes/Bulk", "Bwd Avg Packets/Bulk",
+    "Bwd Avg Bulk Rate", "Subflow Fwd Packets", "Subflow Fwd Bytes",
+    "Subflow Bwd Packets", "Subflow Bwd Bytes", "Init Fwd Win Bytes",
+    "Init Bwd Win Bytes", "Fwd Act Data Packets", "Fwd Seg Size Min",
+    "Active Mean", "Active Std", "Active Max", "Active Min",
+    "Idle Mean", "Idle Std", "Idle Max", "Idle Min"
+]
+
 NORMAL_LABELS = {"normal", "benign", "normal traffic"}
 
 _session = None
@@ -33,7 +56,7 @@ _scaler = None
 _input_name = None
 _output_name = None
 _class_names = list(DEFAULT_CLASSES)
-_feature_columns = None
+_feature_columns = list(DEFAULT_77_FEATURES)
 _warned_missing = False
 
 def _load_artifacts():
@@ -58,6 +81,8 @@ def _load_artifacts():
         _scaler = joblib.load(scaler_path)
         if hasattr(_scaler, "feature_names_in_"):
             _feature_columns = list(_scaler.feature_names_in_)
+        else:
+            _feature_columns = list(DEFAULT_77_FEATURES)
 
         _session = ort.InferenceSession(
             str(model_path), providers=["CPUExecutionProvider"]
@@ -76,7 +101,7 @@ def _load_artifacts():
 
         print(
             f"[Engine] ONNX model & scaler loaded successfully. "
-            f"({len(_class_names)} classes, {len(_feature_columns) if _feature_columns else 77} features)"
+            f"({len(_class_names)} classes, {len(_feature_columns)} features)"
         )
         return True
     except Exception as exc:
@@ -86,11 +111,19 @@ def _load_artifacts():
 def get_model_status():
     loaded = _load_artifacts()
     return {
+        "dataset": "CIC-IDS2017",
+        "model": "Deep Learning / ONNX Multiclass Classifier",
+        "runtime": "ONNX Runtime",
+        "input_features": len(_feature_columns),
+        "output_classes": len(_class_names),
+        "preprocessing": "StandardScaler",
+        "classification": "Multiclass",
         "loaded": bool(loaded and _session is not None),
         "path": Config.MODEL_PATH,
         "scaler_path": Config.SCALER_PATH,
         "num_classes": len(_class_names),
         "classes": _class_names,
+        "features": _feature_columns,
     }
 
 def _compute_iats(times):
@@ -105,10 +138,7 @@ def _compute_iats(times):
     min_iat = float(min(iats))
     return total_iat, mean_iat, std_iat, max_iat, min_iat
 
-def extract_features(flow) -> pd.DataFrame:
-    _load_artifacts()
-    cols = _feature_columns or []
-
+def extract_features_raw(flow) -> dict:
     duration_sec = max(float(flow.get("last_seen", 0) - flow.get("first_seen", 0)), 0.000001)
     duration_us = duration_sec * 1_000_000
 
@@ -217,15 +247,23 @@ def extract_features(flow) -> pd.DataFrame:
         "Idle Min": 0.0,
     }
 
-    if cols:
-        ordered_row = [feat.get(c, 0.0) for c in cols]
-        return pd.DataFrame([ordered_row], columns=cols)
-    return pd.DataFrame([list(feat.values())], columns=list(feat.keys()))
+    return feat
+
+def extract_features(flow) -> pd.DataFrame:
+    _load_artifacts()
+    cols = _feature_columns or DEFAULT_77_FEATURES
+    feat = extract_features_raw(flow)
+
+    ordered_row = [feat.get(c, 0.0) for c in cols]
+    return pd.DataFrame([ordered_row], columns=cols)
 
 def predict(features: pd.DataFrame):
-    loaded = _load_artifacts()
+    _load_artifacts()
 
-    if loaded and _session is not None and _scaler is not None:
+    if features.shape[1] != 77:
+        raise ValueError(f"Inference error: expected exactly 77 features, got {features.shape[1]}")
+
+    if _session is not None and _scaler is not None:
         try:
             scaled = _scaler.transform(features).astype(np.float32)
             outputs = _session.run([_output_name], {_input_name: scaled})[0]
@@ -239,7 +277,7 @@ def predict(features: pd.DataFrame):
             label = _class_names[pred_idx] if pred_idx < len(_class_names) else "Unknown"
             return label, confidence
         except Exception as exc:
-            print(f"[Engine] ONNX Inference error: {exc}. Falling back to heuristic.")
+            print(f"[Engine] ONNX Inference error: {exc}. Falling back to heuristic baseline.")
 
     try:
         flow_bytes_s = float(features.get("Flow Bytes/s", pd.Series([0])).iloc[0])

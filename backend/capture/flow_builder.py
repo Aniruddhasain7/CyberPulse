@@ -138,6 +138,8 @@ class FlowBuilder:
                 flow["fwd_psh"] += 1
             if urg:
                 flow["fwd_urg"] += 1
+            if fin:
+                flow["fwd_fin"] = flow.get("fwd_fin", 0) + 1
             if flow["init_fwd_win"] == 0 and info["window"] > 0:
                 flow["init_fwd_win"] = info["window"]
         else:
@@ -148,8 +150,15 @@ class FlowBuilder:
                 flow["bwd_psh"] += 1
             if urg:
                 flow["bwd_urg"] += 1
+            if fin:
+                flow["bwd_fin"] = flow.get("bwd_fin", 0) + 1
             if flow["init_bwd_win"] == 0 and info["window"] > 0:
                 flow["init_bwd_win"] = info["window"]
+
+        if rst > 0:
+            flow["closed"] = True
+        elif (flow.get("fwd_fin", 0) > 0 and flow.get("bwd_fin", 0) > 0) or flow["flags"]["fin"] >= 2:
+            flow["closed"] = True
 
         return self.flush_expired(packet_time)
 
@@ -161,7 +170,9 @@ class FlowBuilder:
         expired_keys = []
 
         for key, flow in self.flows.items():
-            if current_time - flow["last_seen"] >= self.idle_timeout:
+            is_closed = flow.get("closed", False)
+            timed_out = (current_time - flow["last_seen"]) >= self.idle_timeout
+            if is_closed or timed_out:
                 completed.append(flow)
                 expired_keys.append(key)
 

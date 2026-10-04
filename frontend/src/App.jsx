@@ -7,36 +7,26 @@ import Alerts from "./pages/Alerts";
 import Settings from "./pages/Settings";
 import {
   checkBackendHealth,
-  fetchDashboardStats,
+  fetchStatistics,
   fetchTraffic,
   clearTraffic,
   clearAllAlerts,
-  clearAllLogs,
   fetchAlerts,
   resolveAlert,
   resolveAllAlerts,
   updateAlertStatus,
   deleteAlert,
   clearResolvedAlerts,
-  simulateAttackApi,
-  fetchBlockedIps,
-  apiBlockIp,
-  apiUnblockIp,
-  apiClearBlockedIps,
-  fetchWhitelistIps,
-  apiAddWhitelistIp,
-  apiRemoveWhitelistIp,
-  apiClearWhitelist,
   fetchSettings,
   apiSaveSettings,
   apiResetSettings,
   startMonitoring,
   stopMonitoring,
   fetchMonitoringStatus,
+  fetchModelInfo,
 } from "./services/api";
 
 export default function App() {
-
   const [activeTab, setActiveTab] = useState("dashboard");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
@@ -49,12 +39,11 @@ export default function App() {
 
   const [captureInterface, setCaptureInterface] = useState("default");
   const [promiscuousMode, setPromiscuousMode] = useState(true);
-  const [detectionMode, setDetectionMode] = useState("IDS");
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.80);
-  const [autoBlockThreats, setAutoBlockThreats] = useState(false);
   const [flowIdleTimeout, setFlowIdleTimeout] = useState(5);
 
   const [backendStatus, setBackendStatus] = useState("standby");
+  const [isModelOnline, setIsModelOnline] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -62,8 +51,6 @@ export default function App() {
   const [attackBreakdown, setAttackBreakdown] = useState([]);
   const [trafficFlows, setTrafficFlows] = useState([]);
   const [alerts, setAlerts] = useState([]);
-  const [blockedIps, setBlockedIps] = useState([]);
-  const [whitelistIps, setWhitelistIps] = useState([]);
 
   const isTogglingRef = useRef(false);
 
@@ -81,24 +68,23 @@ export default function App() {
         statsRes,
         trafficRes,
         alertRes,
-        blockedRes,
-        whitelistRes,
         settingsRes,
         monStatusRes,
+        modelRes,
       ] = await Promise.allSettled([
-        fetchDashboardStats(),
+        fetchStatistics(),
         fetchTraffic(50),
         fetchAlerts("", 50),
-        fetchBlockedIps(),
-        fetchWhitelistIps(),
         fetchSettings(),
         fetchMonitoringStatus(),
+        fetchModelInfo(),
       ]);
 
       if (statsRes.status === "fulfilled" && statsRes.value) {
         setStats(statsRes.value);
-        if (statsRes.value.total_packets !== undefined) setTotalPackets(statsRes.value.total_packets);
-        if (statsRes.value.attack_breakdown) setAttackBreakdown(statsRes.value.attack_breakdown);
+        if (statsRes.value.attack_distribution) {
+          setAttackBreakdown(statsRes.value.attack_distribution);
+        }
       }
       if (trafficRes.status === "fulfilled" && Array.isArray(trafficRes.value)) {
         setTrafficFlows(trafficRes.value);
@@ -106,19 +92,10 @@ export default function App() {
       if (alertRes.status === "fulfilled" && Array.isArray(alertRes.value)) {
         setAlerts(alertRes.value);
       }
-      if (blockedRes.status === "fulfilled" && Array.isArray(blockedRes.value)) {
-        setBlockedIps(blockedRes.value);
-      }
-      if (whitelistRes.status === "fulfilled" && Array.isArray(whitelistRes.value)) {
-        setWhitelistIps(whitelistRes.value);
-      }
       if (settingsRes.status === "fulfilled" && settingsRes.value) {
         const s = settingsRes.value;
-        if (s.detectionMode) setDetectionMode(s.detectionMode);
         if (s.confidenceThreshold !== undefined)
           setConfidenceThreshold(s.confidenceThreshold);
-        if (s.autoBlockThreats !== undefined)
-          setAutoBlockThreats(s.autoBlockThreats);
         if (s.captureInterface) setCaptureInterface(s.captureInterface);
         if (s.promiscuousMode !== undefined)
           setPromiscuousMode(s.promiscuousMode);
@@ -126,21 +103,31 @@ export default function App() {
           setFlowIdleTimeout(s.flowIdleTimeout);
       }
 
-      if (monStatusRes.status === "fulfilled" && monStatusRes.value?.running !== undefined && !isTogglingRef.current) {
+      if (modelRes.status === "fulfilled" && modelRes.value) {
+        setIsModelOnline(Boolean(modelRes.value.loaded));
+      }
+
+      if (
+        monStatusRes.status === "fulfilled" &&
+        monStatusRes.value?.running !== undefined &&
+        !isTogglingRef.current
+      ) {
         const monStatus = monStatusRes.value;
         setIsMonitoring(monStatus.running);
         if (monStatus.packets_captured !== undefined) setPacketCount(monStatus.packets_captured);
         if (monStatus.session_packets !== undefined) setSessionPackets(monStatus.session_packets);
         if (monStatus.total_packets !== undefined) setTotalPackets(monStatus.total_packets);
+        if (monStatus.model_online !== undefined) setIsModelOnline(monStatus.model_online);
       }
 
       setBackendStatus("connected");
     } catch (err) {
       console.warn("Backend sync warning:", err.message);
-      // Double check health before falsely declaring backend offline
-      checkBackendHealth().then((h) => {
-        if (!h.online) setBackendStatus("offline");
-      }).catch(() => setBackendStatus("offline"));
+      checkBackendHealth()
+        .then((h) => {
+          if (!h.online) setBackendStatus("offline");
+        })
+        .catch(() => setBackendStatus("offline"));
     } finally {
       if (!silent) setIsRefreshing(false);
     }
@@ -169,6 +156,7 @@ export default function App() {
           if (status.packets_captured !== undefined) setPacketCount(status.packets_captured);
           if (status.session_packets !== undefined) setSessionPackets(status.session_packets);
           if (status.total_packets !== undefined) setTotalPackets(status.total_packets);
+          if (status.model_online !== undefined) setIsModelOnline(status.model_online);
         }
       }).catch(() => {});
     }, 1500);
@@ -217,83 +205,6 @@ export default function App() {
     }
   };
 
-  const handleBlockIp = async (ipOrObj, reasonInput) => {
-    const ip = typeof ipOrObj === "object" ? ipOrObj.ip : ipOrObj;
-    const reason =
-      typeof ipOrObj === "object"
-        ? ipOrObj.reason
-        : reasonInput || "Manual Operator Quarantine";
-    if (!ip) return;
-
-    if (whitelistIps.some((w) => w.ip === ip)) {
-      alert(`Cannot block ${ip}: IP is on the Trusted Whitelist. Remove it first.`);
-      return;
-    }
-
-    const optimistic = { id: Date.now(), ip, reason, blockedAt: new Date().toISOString(), packetsDropped: 0 };
-    setBlockedIps((prev) => [optimistic, ...prev.filter((b) => b.ip !== ip)]);
-    setTrafficFlows((prev) =>
-      prev.map((f) => (f.source_ip === ip ? { ...f, status: "Blocked" } : f))
-    );
-
-    try {
-      const res = await apiBlockIp({ ip, reason });
-      if (res.entry) setBlockedIps((prev) => prev.map((b) => (b.ip === ip ? res.entry : b)));
-    } catch (err) {
-      console.error("Failed to block IP:", err);
-      loadData();
-    }
-  };
-
-  const handleUnblockIp = async (ip) => {
-    setBlockedIps((prev) => prev.filter((b) => b.ip !== ip));
-    setTrafficFlows((prev) =>
-      prev.map((f) => (f.source_ip === ip ? { ...f, status: "Normal" } : f))
-    );
-    try {
-      await apiUnblockIp(ip);
-    } catch (err) {
-      console.error("Failed to unblock IP:", err);
-      loadData();
-    }
-  };
-
-  const handleClearBlockedIps = async () => {
-    setBlockedIps([]);
-    try { await apiClearBlockedIps(); } catch (err) { console.error(err); loadData(); }
-  };
-
-  const handleAddWhitelistIp = async (ipOrObj, labelInput) => {
-    const ip = typeof ipOrObj === "object" ? ipOrObj.ip : ipOrObj;
-    const label = typeof ipOrObj === "object" ? ipOrObj.label : labelInput || "Trusted Host";
-    if (!ip) return;
-
-    const optimistic = { id: Date.now(), ip, label, addedAt: new Date().toISOString() };
-    setWhitelistIps((prev) => [optimistic, ...prev.filter((w) => w.ip !== ip)]);
-    setBlockedIps((prev) => prev.filter((b) => b.ip !== ip));
-    setTrafficFlows((prev) =>
-      prev.map((f) => (f.source_ip === ip ? { ...f, status: "Whitelisted" } : f))
-    );
-
-    try {
-      const res = await apiAddWhitelistIp({ ip, label });
-      if (res.entry) setWhitelistIps((prev) => prev.map((w) => (w.ip === ip ? res.entry : w)));
-    } catch (err) {
-      console.error("Failed to add whitelist IP:", err);
-      loadData();
-    }
-  };
-
-  const handleRemoveWhitelistIp = async (ip) => {
-    setWhitelistIps((prev) => prev.filter((w) => w.ip !== ip));
-    try { await apiRemoveWhitelistIp(ip); } catch (err) { console.error(err); loadData(); }
-  };
-
-  const handleClearWhitelist = async () => {
-    setWhitelistIps([]);
-    try { await apiClearWhitelist(); } catch (err) { console.error(err); loadData(); }
-  };
-
   const handleClearTraffic = async () => {
     setIsMonitoring(false);
     setTrafficFlows([]);
@@ -322,7 +233,7 @@ export default function App() {
   };
 
   const handleResolveAlert = async (id) => {
-    setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, status: "Resolved" } : a)));
+    setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, status: "Acknowledged" } : a)));
     try { await resolveAlert(id); loadData(); } catch (err) { console.error(err); }
   };
 
@@ -332,7 +243,7 @@ export default function App() {
   };
 
   const handleResolveAll = async () => {
-    setAlerts((prev) => prev.map((a) => ({ ...a, status: "Resolved" })));
+    setAlerts((prev) => prev.map((a) => ({ ...a, status: "Acknowledged" })));
     try { await resolveAllAlerts(); loadData(); } catch (err) { console.error(err); }
   };
 
@@ -342,28 +253,13 @@ export default function App() {
   };
 
   const handleClearResolvedAlerts = async () => {
-    setAlerts((prev) => prev.filter((a) => a.status !== "Resolved" && a.status !== "Mitigated"));
+    setAlerts((prev) => prev.filter((a) => a.status !== "Resolved"));
     try { await clearResolvedAlerts(); loadData(); } catch (err) { console.error(err); }
-  };
-
-  const handleSimulateAttack = async (type = "SYN_FLOOD") => {
-    try {
-      const res = await simulateAttackApi(type);
-      if (res.alert) {
-        setAlerts((prev) => [res.alert, ...prev]);
-        if (autoBlockThreats && (res.alert.severity === "Critical" || detectionMode === "IPS")) {
-          handleBlockIp(res.alert.source_ip, `Auto-quarantined: ${res.alert.attack_type}`);
-        }
-      }
-      loadData();
-    } catch (err) { console.error("Simulate attack error:", err); }
   };
 
   const handleSaveSettings = async (partial = {}) => {
     const payload = {
-      detectionMode,
       confidenceThreshold,
-      autoBlockThreats,
       captureInterface,
       promiscuousMode,
       flowIdleTimeout,
@@ -373,9 +269,7 @@ export default function App() {
       const res = await apiSaveSettings(payload);
       if (res?.settings) {
         const s = res.settings;
-        if (s.detectionMode) setDetectionMode(s.detectionMode);
         if (s.confidenceThreshold !== undefined) setConfidenceThreshold(s.confidenceThreshold);
-        if (s.autoBlockThreats !== undefined) setAutoBlockThreats(s.autoBlockThreats);
         if (s.captureInterface) setCaptureInterface(s.captureInterface);
         if (s.promiscuousMode !== undefined) setPromiscuousMode(s.promiscuousMode);
         if (s.flowIdleTimeout !== undefined) setFlowIdleTimeout(s.flowIdleTimeout);
@@ -386,27 +280,18 @@ export default function App() {
   const handleFactoryReset = async () => {
     try {
       await apiResetSettings();
-      await apiClearBlockedIps();
-      await apiClearWhitelist();
       await clearResolvedAlerts();
       await clearTraffic();
       loadData();
     } catch (err) { console.error("Factory reset error:", err); loadData(); }
   };
 
-  const handleToggleDetectionMode = async () => {
-    const next = detectionMode === "IPS" ? "IDS" : "IPS";
-    setDetectionMode(next);
-    try { await apiSaveSettings({ detectionMode: next }); }
-    catch (err) { console.warn("Failed to persist detection mode:", err); }
-  };
-
   const unresolvedAlertCount = alerts.filter((a) => a.status === "Unresolved").length;
   const titles = {
-    dashboard: "Dashboard",
+    dashboard: "NIDS Dashboard",
     traffic: "Live Traffic Flows",
-    alerts: "Threat Alerts & Response",
-    settings: "NIDS Settings",
+    alerts: "AI Intrusion Alerts",
+    settings: "NIDS Configuration",
   };
 
   return (
@@ -425,21 +310,20 @@ export default function App() {
         sessionPackets={sessionPackets}
         totalPackets={totalPackets}
         alertCount={unresolvedAlertCount}
-        blockedIpCount={blockedIps.length}
       />
 
       <div className="lg:pl-64 flex flex-col flex-1 min-w-0">
         <Navbar
-          pageTitle={titles[activeTab] || "CyberPulse NIDS"}
+          pageTitle={titles[activeTab] || "CyberPulse AI-NIDS"}
           onMenuClick={() => setIsSidebarOpen(true)}
           backendStatus={backendStatus}
+          isModelOnline={isModelOnline}
           onRefresh={loadData}
           isRefreshing={isRefreshing}
           alertCount={unresolvedAlertCount}
           alerts={alerts}
           onResolveAlert={handleResolveAlert}
           onResolveAll={handleResolveAll}
-          onSimulateAttack={handleSimulateAttack}
           onNavigateTab={setActiveTab}
           isMonitoring={isMonitoring}
           onToggleMonitoring={handleToggleMonitoring}
@@ -449,43 +333,27 @@ export default function App() {
 
         {toast && (
           <div
-            className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl border text-xs font-mono font-bold shadow-2xl flex items-center gap-2.5 backdrop-blur-md transition-all animate-bounce ${
+            className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl border text-xs font-mono font-bold shadow-2xl flex items-center gap-2.5 backdrop-blur-md transition-all ${
               toast.type === "success"
                 ? "bg-emerald-950/90 border-emerald-500/50 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.3)]"
-                : toast.type === "error"
-                ? "bg-rose-950/90 border-rose-500/50 text-rose-300 shadow-[0_0_20px_rgba(244,63,94,0.3)]"
-                : "bg-[#070c18]/95 border-cyan-500/50 text-cyan-300 shadow-[0_0_20px_rgba(0,240,255,0.3)]"
+                : "bg-rose-950/90 border-rose-500/50 text-rose-300 shadow-[0_0_20px_rgba(244,63,94,0.3)]"
             }`}
           >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                toast.type === "success"
-                  ? "bg-emerald-400"
-                  : toast.type === "error"
-                  ? "bg-rose-400"
-                  : "bg-cyan-400"
-              }`}
-            />
             <span>{toast.message}</span>
-            <button
-              onClick={() => setToast(null)}
-              className="ml-2 text-slate-400 hover:text-white cursor-pointer"
-            >
-              ✕
-            </button>
+            <button onClick={() => setToast(null)} className="ml-2 text-slate-400 hover:text-white cursor-pointer">✕</button>
           </div>
         )}
 
         {backendStatus === "offline" && (
-          <div className="bg-gradient-to-r from-rose-950/95 via-red-900/90 to-rose-950/95 border-b border-rose-500/50 px-4 sm:px-6 py-2.5 flex items-center justify-between text-xs text-rose-200 shadow-[0_4px_25px_rgba(244,63,94,0.25)] z-20 sticky top-16">
+          <div className="bg-linear-to-r from-rose-950/95 via-red-900/90 to-rose-950/95 border-b border-rose-500/50 px-4 sm:px-6 py-2.5 flex items-center justify-between text-xs text-rose-200 shadow-[0_4px_25px_rgba(244,63,94,0.25)] z-20 sticky top-16 font-mono">
             <div className="flex items-center gap-2.5">
               <span className="relative flex h-2.5 w-2.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
               </span>
               <span className="font-bold text-rose-300 font-orbitron tracking-wider">BACKEND DISCONNECTED</span>
-              <span className="text-slate-300 hidden md:inline font-mono">
-                Flask API offline — run <code className="text-emerald-400 bg-black/50 px-1.5 py-0.5 rounded font-mono">python app.py</code> in the backend directory.
+              <span className="text-slate-300 hidden md:inline">
+                Flask API offline — run <code className="text-emerald-400 bg-black/50 px-1.5 py-0.5 rounded">python app.py</code> in backend.
               </span>
             </div>
             <button
@@ -499,7 +367,6 @@ export default function App() {
         )}
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-
           {activeTab === "dashboard" && (
             <Dashboard
               stats={stats}
@@ -507,22 +374,11 @@ export default function App() {
               alerts={alerts}
               attackBreakdown={attackBreakdown}
               isMonitoring={isMonitoring}
-              sessionPackets={sessionPackets}
               isTogglingMonitoring={isTogglingMonitoring}
               toggleAction={toggleAction}
-              onToggleMonitoring={handleToggleMonitoring}
-              onResolveAlert={handleResolveAlert}
-              onResolveAll={handleResolveAll}
               onNavigateTab={setActiveTab}
-              onSimulateAttack={handleSimulateAttack}
-              onBlockIp={handleBlockIp}
-              onWhitelistIp={handleAddWhitelistIp}
-              detectionMode={detectionMode}
-              onToggleDetectionMode={handleToggleDetectionMode}
               captureInterface={captureInterface}
               onChangeInterface={setCaptureInterface}
-              blockedCount={blockedIps.length}
-              whitelistCount={whitelistIps.length}
             />
           )}
 
@@ -532,17 +388,9 @@ export default function App() {
               onRefresh={loadData}
               isRefreshing={isRefreshing}
               isMonitoring={isMonitoring}
-              sessionPackets={sessionPackets}
-              isTogglingMonitoring={isTogglingMonitoring}
-              toggleAction={toggleAction}
-              onToggleMonitoring={handleToggleMonitoring}
-              onBlockIp={handleBlockIp}
-              onWhitelistIp={handleAddWhitelistIp}
               onClearTraffic={handleClearTraffic}
               captureInterface={captureInterface}
               onChangeInterface={setCaptureInterface}
-              promiscuousMode={promiscuousMode}
-              onTogglePromiscuous={() => setPromiscuousMode(!promiscuousMode)}
             />
           )}
 
@@ -550,43 +398,33 @@ export default function App() {
             <Alerts
               alerts={alerts}
               attackBreakdown={attackBreakdown}
-              blockedIps={blockedIps}
-              whitelistIps={whitelistIps}
               onResolveAlert={handleResolveAlert}
               onResolveAll={handleResolveAll}
               onUpdateAlertStatus={handleUpdateAlertStatus}
               onDeleteAlert={handleDeleteAlert}
               onClearResolved={handleClearResolvedAlerts}
               onClearAll={handleClearAllAlerts}
-              onBlockIp={handleBlockIp}
-              onUnblockIp={handleUnblockIp}
-              onWhitelistIp={handleAddWhitelistIp}
-              onRemoveWhitelistIp={handleRemoveWhitelistIp}
-              onClearBlockedIps={handleClearBlockedIps}
-              onClearWhitelist={handleClearWhitelist}
               onRefresh={loadData}
               isRefreshing={isRefreshing}
-              onSimulateAttack={handleSimulateAttack}
             />
           )}
 
           {activeTab === "settings" && (
             <Settings
-              backendStatus={backendStatus}
               captureInterface={captureInterface}
               onChangeInterface={setCaptureInterface}
               promiscuousMode={promiscuousMode}
               onTogglePromiscuous={() => setPromiscuousMode(!promiscuousMode)}
-              detectionMode={detectionMode}
-              onChangeDetectionMode={setDetectionMode}
               confidenceThreshold={confidenceThreshold}
               onChangeConfidenceThreshold={setConfidenceThreshold}
-              autoBlockThreats={autoBlockThreats}
-              onToggleAutoBlock={() => setAutoBlockThreats(!autoBlockThreats)}
               flowIdleTimeout={flowIdleTimeout}
               onChangeFlowIdleTimeout={setFlowIdleTimeout}
               onSaveSettings={handleSaveSettings}
               onFactoryReset={handleFactoryReset}
+              isMonitoring={isMonitoring}
+              onToggleMonitoring={handleToggleMonitoring}
+              isTogglingMonitoring={isTogglingMonitoring}
+              toggleAction={toggleAction}
             />
           )}
         </main>
