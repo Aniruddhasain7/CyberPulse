@@ -6,8 +6,18 @@ CyberPulse watches your Windows device for suspicious activity, groups related e
 
 ## Direct Download (Windows)
 
-- **Windows Installer (`.exe`)**: [Download CyberPulse-Setup-2.0.0.exe](https://github.com/Aniruddhasain7/CyberPulse/releases/latest/download/CyberPulse-Setup-2.0.0.exe)
-- **GitHub Releases**: [View Latest Release](https://github.com/Aniruddhasain7/CyberPulse/releases/latest)
+<p align="left">
+  <a href="https://github.com/Aniruddhasain7/CyberPulse/releases/latest/download/CyberPulse-Setup-2.0.0.exe">
+    <img src="https://img.shields.io/badge/Download_for_Windows-CyberPulse--Setup--2.0.0.exe-10B981?style=for-the-badge&logo=windows&logoColor=white" alt="Download CyberPulse Windows Installer" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/Aniruddhasain7/CyberPulse/releases/latest">
+    <img src="https://img.shields.io/badge/GitHub_Releases-v2.0.0-0EA5E9?style=for-the-badge&logo=github&logoColor=white" alt="View GitHub Releases" />
+  </a>
+</p>
+
+- **Direct Installer Link**: [CyberPulse-Setup-2.0.0.exe](https://github.com/Aniruddhasain7/CyberPulse/releases/latest/download/CyberPulse-Setup-2.0.0.exe)
+- **All Releases & Release Notes**: [View Latest Release](https://github.com/Aniruddhasain7/CyberPulse/releases/latest)
 
 ---
 
@@ -49,3 +59,18 @@ Switch between **two modes** in the top navigation bar or on **Overview**:
 ### Updating & Uninstalling
 - **Update**: Run a newer `CyberPulse-Setup-*.exe`; your local database persists in `%LOCALAPPDATA%\CyberPulse\cyberpulse.db`.
 - **Uninstall**: **Windows Settings → Apps → Installed apps → CyberPulse AI → Uninstall**.
+
+---
+
+## Tech Stack
+
+| Layer | Technologies Used | Purpose |
+| :--- | :--- | :--- |
+| **Frontend UI** | **React 19**, **Vite 8**, **Tailwind CSS v4**, **Lucide React**, **Oxlint** | Interactive local web dashboard (**Overview**, **Activity Log**, **Threats & Risk**, **Protection & Fix**, **Reports**, **Settings**) |
+| **Backend API** | **Python 3.11+**, **FastAPI**, **Uvicorn**, **Pydantic** | REST API endpoints, SPA static serving, request validation, and background monitoring orchestration |
+| **Database** | **SQLite** + **SQLAlchemy 2** | Zero-config local persistence for events, correlated incidents, risk scores, firewall actions, verifications, and audit logs (`cyberpulse.db`) |
+| **AI & Machine Learning** | **Scikit-learn** (**Isolation Forest**, **Random Forest**, **StandardScaler**), **NumPy**, **Pandas**, **Joblib**, **TreeSHAP** path attribution | Unsupervised anomaly detection, multi-class threat classification, plain-English feature attribution, and held-out model evaluation |
+| **Windows Integration** | **pywin32** (`win32evtlog`), **PowerShell `NetSecurity`** (`New-NetFirewallRule`, `Get-NetFirewallRule`, `Remove-NetFirewallRule`), Windows UAC (`RunAs`) | Authorized local Windows Event Log collection (`Security`, `System`, `Application`), process snapshots, and reversible Windows Defender Firewall remediation |
+| **Network Analysis** | **Scapy** + Python `socket` probe harness | Live bidirectional network flow capture (with optional Npcap) and pre/post-remediation connection verification |
+| **Desktop Packaging & Release** | **Tkinter** launcher, **PyInstaller**, **Inno Setup 6**, **GitHub Actions** | Standalone desktop control window (`CyberPulse.exe`), Windows installer (`CyberPulse-Setup-2.0.0.exe`), and automated GitHub Releases |
+| **Testing** | Python **unittest** + FastAPI **TestClient** (`httpx`) | Automated unit and end-to-end API pipeline verification |
