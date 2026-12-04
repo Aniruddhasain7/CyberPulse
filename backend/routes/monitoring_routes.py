@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from capture.packet_capture import get_capture_status, start_capture, stop_capture
 from database.connection import get_db
-from detection.engine import get_model_status
+from detection.ml_engine import get_cyberpulse_ml_status
 from models import (
     Alert,
     AuditLog,
@@ -176,7 +176,7 @@ def system_status(db: Session = Depends(get_db)):
     total_incidents = db.query(func.count(Incident.id)).scalar() or 0
     total_system_intrusions = db.query(func.count(Alert.id)).scalar() or 0
 
-    model_info = get_model_status()
+    model_info = get_cyberpulse_ml_status()
 
     return {
         "system_online": True,
@@ -184,7 +184,7 @@ def system_status(db: Session = Depends(get_db)):
         "capture_active": is_running,
         "operating_mode": settings.operating_mode or "live",
         "windows_admin": is_windows_admin(),
-        "model_online": bool(model_info.get("loaded")),
+        "model_online": bool(model_info.get("random_forest_loaded") and model_info.get("isolation_forest_loaded")),
         "session_id": session.id if session else None,
         "interface": session.interface if session else (capture_status.get("interface") or "Default Adapter"),
         "status": session.status if session else ("Running" if is_running else "Stopped"),

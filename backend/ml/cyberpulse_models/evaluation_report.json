@@ -1,5 +1,5 @@
 {
-  "evaluated_at": "2026-12-04T12:28:06.670346+00:00",
+  "evaluated_at": "2026-12-04T15:28:01.046487+00:00",
   "dataset": {
     "total_samples": 3200,
     "train_samples": 2240,
@@ -27,8 +27,7 @@
       "PortScan",
       "Suspicious Network C2",
       "Unusual Process Execution"
-    ],
-    "note": "Evaluated on held-out 30% stratified split; synthetic benchmark data tests pipeline mechanics and does not replace real enterprise telemetry validation."
+    ]
   },
   "random_forest": {
     "accuracy": 0.9969,
@@ -37,7 +36,7 @@
     "f1_score": 0.9969,
     "false_positive_rate": 0.0023,
     "false_negative_rate": 0.0019,
-    "avg_detection_latency_ms": 0.0108,
+    "avg_detection_latency_ms": 0.0232,
     "confusion_matrix": {
       "labels": [
         "Benign",
@@ -91,6 +90,6 @@
     "f1_score": 0.9796,
     "false_positive_rate": 0.0509,
     "false_negative_rate": 0.0,
-    "avg_detection_latency_ms": 0.0125
+    "avg_detection_latency_ms": 0.023
   }
 }

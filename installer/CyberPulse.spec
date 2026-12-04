@@ -8,8 +8,6 @@ FRONTEND_DIST = ROOT / "frontend" / "dist"
 ICON_PATH = ROOT / "installer" / "cyberpulse.ico"
 
 datas = [
-    (str(BACKEND / "ml" / "nids_model.onnx"), "ml"),
-    (str(BACKEND / "ml" / "scaler.pkl"), "ml"),
     (str(BACKEND / "ml" / "cyberpulse_models"), "ml/cyberpulse_models"),
 ]
 if ICON_PATH.exists():
@@ -30,7 +28,6 @@ a = Analysis(
         "win32evtlog",
         "sklearn.ensemble._iforest",
         "sklearn.ensemble._forest",
-        "onnxruntime",
         "tkinter",
     ],
     hookspath=[],

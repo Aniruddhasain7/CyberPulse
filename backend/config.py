@@ -31,8 +31,6 @@ class Config:
     DB_PATH = Path(os.getenv("CYBERPULSE_DB_PATH", str(DATA_DIR / "cyberpulse.db")))
     SQLALCHEMY_DATABASE_URI = f"sqlite:///{DB_PATH.as_posix()}"
 
-    MODEL_PATH = os.getenv("MODEL_PATH", str(BUNDLE_DIR / "ml" / "nids_model.onnx"))
-    SCALER_PATH = os.getenv("SCALER_PATH", str(BUNDLE_DIR / "ml" / "scaler.pkl"))
     CYBERPULSE_MODELS_DIR = Path(
         os.getenv("CYBERPULSE_MODELS_DIR", str(BUNDLE_DIR / "ml" / "cyberpulse_models"))
     )

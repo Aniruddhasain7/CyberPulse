@@ -257,10 +257,10 @@ export default function PacketModal({ flow, onClose }) {
               <div className="flex items-center gap-2">
                 <Cpu className="w-4 h-4 text-cyan-400" />
                 <span className="text-xs font-bold text-white tracking-wide">
-                  VIEW MODEL FEATURES (77 Flow Features)
+                  VIEW AI MODEL CLUES
                 </span>
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                  {featureEntries.length > 0 ? featureEntries.length : 77} Features
+                  {featureEntries.length} Features
                 </span>
               </div>
               {showFeatures ? (
@@ -274,7 +274,7 @@ export default function PacketModal({ flow, onClose }) {
               <div className="p-4 border-t border-cyan-500/15 space-y-3 bg-[#050810]">
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-[11px] text-slate-400 font-sans">
-                    Computed CIC-IDS2017 flow-level statistical features preprocessed via StandardScaler for ONNX classifier inference.
+                    Connection statistics evaluated by Isolation Forest and Random Forest.
                   </p>
                   <div className="relative w-48 shrink-0">
                     <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-cyan-400" />

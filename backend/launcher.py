@@ -5,7 +5,6 @@ import threading
 import time
 import urllib.request
 import webbrowser
-from pathlib import Path
 
 sys.dont_write_bytecode = True
 

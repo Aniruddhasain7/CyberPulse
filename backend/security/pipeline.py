@@ -12,22 +12,15 @@ def process_raw_event(
     mode: str = "live",
     scenario_name: str | None = None,
     traffic_flow_id: int | None = None,
-    onnx_prediction: str | None = None,
-    onnx_confidence: float | None = None,
 ) -> tuple[NormalizedEvent, Incident | None]:
     """
-    Unified CyberPulse AI pipeline used identically by both Live Mode and Demo/Testing Lab Mode:
+    Unified CyberPulse AI pipeline used identically by both Live Mode and Demo Simulator Mode:
     Raw Event -> Normalization -> ML Analysis (Isolation Forest + Random Forest + TreeSHAP) ->
     Database Persistence -> Correlation & Deduplication -> Incident Reconstruction ->
     Contextual Risk Scoring -> Response Recommendation.
     """
     norm = normalize_event(raw_event, mode=mode, scenario_name=scenario_name)
-
-    ml_out = analyze_event_ml(
-        norm,
-        onnx_prediction=onnx_prediction,
-        onnx_confidence=onnx_confidence,
-    )
+    ml_out = analyze_event_ml(norm)
 
     event_row = NormalizedEvent(
         external_event_id=norm["external_event_id"],

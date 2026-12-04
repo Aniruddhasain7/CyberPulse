@@ -69,10 +69,6 @@ backend/ml/raw/
 .ipynb_checkpoints/
 backend/ml/.ipynb_checkpoints/
 
-!backend/ml/nids_model.onnx
-!backend/ml/scaler.pkl
-!backend/ml/nids_training.ipynb
-
 .DS_Store
 Thumbs.db
 desktop.ini

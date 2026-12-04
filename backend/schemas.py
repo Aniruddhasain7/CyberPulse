@@ -22,10 +22,6 @@ class SettingsUpdateRequest(BaseModel):
     verificationThresholdPct: Optional[float] = Field(default=None, ge=10.0, le=100.0)
 
 
-class AlertStatusUpdateRequest(BaseModel):
-    status: str = "Acknowledged"
-
-
 class IncidentStatusUpdateRequest(BaseModel):
     status: str
     notes: Optional[str] = None

@@ -229,7 +229,7 @@ def _tree_path_contributions(rf_model, x_scaled_row: np.ndarray, class_idx: int,
     return results[:6]
 
 
-def analyze_event_ml(event_dict: dict, onnx_prediction: str | None = None, onnx_confidence: float | None = None) -> dict:
+def analyze_event_ml(event_dict: dict) -> dict:
     """Run Isolation Forest + Random Forest + TreeSHAP attribution + hybrid context analysis."""
     ensure_cyberpulse_models()
     t_start = time.perf_counter()
@@ -254,19 +254,10 @@ def analyze_event_ml(event_dict: dict, onnx_prediction: str | None = None, onnx_
     # 3. Tree-path SHAP feature explanation
     shap_top = _tree_path_contributions(_rf_clf, scaled[0], pred_idx, feat_dict)
 
-    # 4. Hybrid integration with ONNX NIDS flow prediction when available
+    # 4. Hybrid rule + ML context notes
     final_label = rf_label
     final_confidence = rf_confidence
     hybrid_notes = []
-
-    if onnx_prediction and onnx_prediction.strip().lower() not in ("benign", "normal", "normal traffic"):
-        hybrid_notes.append(f"ONNX 77-feature NIDS classified flow as {onnx_prediction} ({round((onnx_confidence or 0)*100)}%).")
-        if rf_label == "Benign" and (onnx_confidence or 0) >= 0.75:
-            final_label = onnx_prediction
-            final_confidence = float(onnx_confidence or rf_confidence)
-        elif (onnx_confidence or 0) > rf_confidence:
-            final_label = onnx_prediction
-            final_confidence = round((rf_confidence + float(onnx_confidence or 0)) / 2.0, 4)
 
     if is_anomaly:
         hybrid_notes.append(

@@ -3,7 +3,6 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from detection.engine import get_model_status
 from detection.ml_engine import get_cyberpulse_ml_status
 from models import (
     Alert,
@@ -91,10 +90,14 @@ def get_statistics(db: Session = Depends(get_db)):
 
 @router.get("/api/model")
 def get_model_info():
-    onnx_info = get_model_status()
     ml_info = get_cyberpulse_ml_status()
+    loaded = bool(ml_info.get("random_forest_loaded") and ml_info.get("isolation_forest_loaded"))
     return {
-        **onnx_info,
+        "loaded": loaded,
+        "model": "Isolation Forest + Random Forest + TreeSHAP",
+        "runtime": "Scikit-learn",
+        "input_features": len(ml_info.get("features", [])),
+        "classes": ml_info.get("classes", []),
         "ml_pipeline": ml_info,
     }
 

@@ -14,7 +14,6 @@ from config import Config
 from database.connection import SessionLocal, init_db
 from detection.ml_engine import ensure_cyberpulse_models
 from models import MonitoringSession, get_or_create_settings, seed_default_attack_types
-from routes.alert_routes import router as alert_router
 from routes.monitoring_routes import router as monitoring_router
 from routes.incident_routes import router as incident_router
 from routes.system_routes import router as system_router
@@ -61,7 +60,6 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(monitoring_router)
-    app.include_router(alert_router)
     app.include_router(traffic_router)
     app.include_router(system_router)
     app.include_router(incident_router)

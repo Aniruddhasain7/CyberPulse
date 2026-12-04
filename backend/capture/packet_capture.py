@@ -12,13 +12,6 @@ from scapy.all import sniff
 
 from capture.flow_builder import FlowBuilder
 from database.connection import SessionLocal
-from detection.engine import (
-    extract_features,
-    extract_features_raw,
-    get_severity,
-    is_benign,
-    predict,
-)
 from models import (
     MonitoringSession,
     TrafficFlow,
@@ -59,18 +52,6 @@ def _save_flow(session_id: int, flow: dict):
         settings = get_or_create_settings(db)
         threshold = settings.confidence_threshold if settings else 0.80
 
-        feat_raw = extract_features_raw(flow)
-        features_df = extract_features(flow)
-        prediction, confidence = predict(features_df)
-        severity = get_severity(prediction)
-
-        is_normal = is_benign(prediction)
-        is_threat = (not is_normal) and (confidence >= threshold)
-
-        if not is_threat:
-            prediction = "Benign"
-            severity = "None"
-
         flags = flow.get("flags", {})
         pkt_rate = packet_count / max(duration, 0.000001)
         byte_rate = byte_count / max(duration, 0.000001)
@@ -98,28 +79,25 @@ def _save_flow(session_id: int, flow: dict):
             psh_count=flags.get("psh", 0),
             packet_rate=pkt_rate,
             byte_rate=byte_rate,
-            prediction=prediction,
-            confidence=confidence,
+            prediction="Benign",
+            confidence=0.95,
             mode="live",
             data_label="Live / collected",
-            features_json=feat_raw,
+            features_json={},
         )
 
         db.add(traffic)
         db.flush()
 
-        session.flows_analyzed = (session.flows_analyzed or 0) + 1
-        session.packets_captured = (session.packets_captured or 0) + packet_count
-
-        # Feed into unified CyberPulse AI pipeline
+        # Feed into unified CyberPulse AI pipeline (Isolation Forest + Random Forest + TreeSHAP)
         raw_net_event = {
             "external_event_id": f"FLOW-{traffic.id}",
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "host": LOCAL_HOST,
             "source": "Network Flow (Scapy)",
-            "event_type": f"Network Flow ({prediction})" if is_threat else "Network Flow (Benign)",
-            "category": prediction if is_threat else "Normal Network Traffic",
-            "severity": severity if is_threat else "Low",
+            "event_type": "Network Connection",
+            "category": "Network Activity",
+            "severity": "Low",
             "source_ip": src_ip,
             "destination_ip": dst_ip,
             "source_port": flow["source_port"],
@@ -132,14 +110,22 @@ def _save_flow(session_id: int, flow: dict):
             "ack_count": flags.get("ack", 0),
             "details": f"{flow['protocol']} flow {src_ip}:{flow['source_port']} -> {dst_ip}:{flow['destination_port']} ({packet_count} pkts, {byte_count} bytes)",
         }
-        _, incident = process_raw_event(
+        ev_row, incident = process_raw_event(
             db,
             raw_net_event,
             mode="live",
             traffic_flow_id=traffic.id,
-            onnx_prediction=prediction,
-            onnx_confidence=confidence,
         )
+
+        pred = ev_row.ml_prediction or "Benign"
+        conf = float(ev_row.ml_confidence or 0.95)
+        is_threat = (pred.strip().lower() not in ("benign", "normal")) and (conf >= threshold)
+        traffic.prediction = pred if is_threat else "Benign"
+        traffic.confidence = conf
+        traffic.features_json = ev_row.features_json or {}
+
+        session.flows_analyzed = (session.flows_analyzed or 0) + 1
+        session.packets_captured = (session.packets_captured or 0) + packet_count
         session.events_collected = (session.events_collected or 0) + 1
         if incident or is_threat:
             session.attacks_detected = (session.attacks_detected or 0) + 1
@@ -149,7 +135,7 @@ def _save_flow(session_id: int, flow: dict):
         db.commit()
     except Exception as exc:
         db.rollback()
-        print(f"[NIDS Capture] Error saving flow: {exc}")
+        print(f"[Capture] Error saving flow: {exc}")
     finally:
         db.close()
 
@@ -187,7 +173,7 @@ def _capture_worker(interface: str | None, session_id: int):
             elif iface_clean not in ("default", "auto", "any", "eth0", "wlan0"):
                 real_iface = interface
 
-        print(f"[NIDS Capture] Sniffing live traffic on interface: {real_iface or 'Default NIC'}...")
+        print(f"[Capture] Sniffing live traffic on interface: {real_iface or 'Default NIC'}...")
 
         while not _stop_event.is_set():
             try:
