@@ -1,34 +1,54 @@
-from flask import Blueprint, jsonify, request
+from fastapi import APIRouter, Depends
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
-from database.connection import db
+from database.connection import get_db
+from detection.engine import get_model_status
+from detection.ml_engine import get_cyberpulse_ml_status
 from models import (
     Alert,
     AttackType,
+    Incident,
+    NormalizedEvent,
+    RemediationAction,
     TrafficFlow,
+    VerificationRecord,
     get_or_create_settings,
 )
-from detection.engine import get_model_status
+from schemas import SettingsUpdateRequest
 
-system_bp = Blueprint("system", __name__)
+router = APIRouter()
 
-@system_bp.get("/api/statistics")
-def get_statistics():
-    total_flows = db.session.query(func.count(TrafficFlow.id)).scalar() or 0
 
-    normal_flows = db.session.query(func.count(TrafficFlow.id)).filter(
-        TrafficFlow.prediction.ilike("%benign%")
-    ).scalar() or 0
+@router.get("/api/statistics")
+def get_statistics(db: Session = Depends(get_db)):
+    total_flows = db.query(func.count(TrafficFlow.id)).scalar() or 0
+    normal_flows = (
+        db.query(func.count(TrafficFlow.id))
+        .filter(TrafficFlow.prediction.ilike("%benign%"))
+        .scalar()
+        or 0
+    )
+    intrusions_detected = db.query(func.count(Alert.id)).scalar() or 0
+    detection_rate = round((intrusions_detected / total_flows) * 100, 2) if total_flows > 0 else 0.0
 
-    intrusions_detected = db.session.query(func.count(Alert.id)).scalar() or 0
+    total_events = db.query(func.count(NormalizedEvent.id)).scalar() or 0
+    live_events = db.query(func.count(NormalizedEvent.id)).filter(NormalizedEvent.mode == "live").scalar() or 0
+    simulated_events = db.query(func.count(NormalizedEvent.id)).filter(NormalizedEvent.mode == "simulated").scalar() or 0
 
-    if total_flows > 0:
-        detection_rate = round((intrusions_detected / total_flows) * 100, 2)
-    else:
-        detection_rate = 0.0
+    total_incidents = db.query(func.count(Incident.id)).scalar() or 0
+    open_incidents = db.query(func.count(Incident.id)).filter(Incident.status.in_(["Open", "Investigating", "Remediation Pending", "Approved"])).scalar() or 0
+    contained_incidents = db.query(func.count(Incident.id)).filter(Incident.status == "Contained").scalar() or 0
+    escalated_incidents = db.query(func.count(Incident.id)).filter(Incident.status == "Escalated").scalar() or 0
+
+    pending_remediations = db.query(func.count(RemediationAction.id)).filter(RemediationAction.approval_status == "Pending Approval").scalar() or 0
+    verifications_count = db.query(func.count(VerificationRecord.id)).scalar() or 0
+
+    sev_rows = db.query(NormalizedEvent.severity, func.count(NormalizedEvent.id)).group_by(NormalizedEvent.severity).all()
+    severity_distribution = {sev: cnt for sev, cnt in sev_rows}
 
     attack_rows = (
-        db.session.query(AttackType.name, func.count(Alert.id))
+        db.query(AttackType.name, func.count(Alert.id))
         .join(Alert, Alert.attack_type_id == AttackType.id)
         .group_by(AttackType.name)
         .order_by(func.count(Alert.id).desc())
@@ -37,11 +57,7 @@ def get_statistics():
     )
     attack_distribution = [{"name": name, "count": count} for name, count in attack_rows]
 
-    recent_flows = (
-        TrafficFlow.query.order_by(TrafficFlow.timestamp.desc())
-        .limit(25)
-        .all()
-    )
+    recent_flows = db.query(TrafficFlow).order_by(TrafficFlow.timestamp.desc()).limit(25).all()
     timeline = []
     for f in reversed(recent_flows):
         is_normal = f.prediction.strip().lower() in ("benign", "normal")
@@ -53,68 +69,102 @@ def get_statistics():
             "prediction": f.prediction,
         })
 
-    return jsonify({
+    return {
         "total_flows": total_flows,
         "normal_flows": normal_flows,
         "intrusions_detected": intrusions_detected,
         "detection_rate": detection_rate,
+        "total_events": total_events,
+        "live_events": live_events,
+        "simulated_events": simulated_events,
+        "total_incidents": total_incidents,
+        "open_incidents": open_incidents,
+        "contained_incidents": contained_incidents,
+        "escalated_incidents": escalated_incidents,
+        "pending_remediations": pending_remediations,
+        "verifications_count": verifications_count,
+        "severity_distribution": severity_distribution,
         "attack_distribution": attack_distribution,
         "timeline": timeline,
-    }), 200
+    }
 
-@system_bp.get("/api/model")
+
+@router.get("/api/model")
 def get_model_info():
-    model_info = get_model_status()
-    return jsonify(model_info), 200
+    onnx_info = get_model_status()
+    ml_info = get_cyberpulse_ml_status()
+    return {
+        **onnx_info,
+        "ml_pipeline": ml_info,
+    }
 
-@system_bp.get("/api/settings")
-@system_bp.get("/api/system/settings")
-def get_settings():
-    settings = get_or_create_settings()
-    return jsonify({"settings": settings.to_dict()}), 200
 
-@system_bp.put("/api/settings")
-@system_bp.put("/api/system/settings")
-def update_settings():
-    settings = get_or_create_settings()
-    data = request.get_json(silent=True) or {}
+@router.get("/api/settings")
+@router.get("/api/system/settings")
+def get_settings(db: Session = Depends(get_db)):
+    settings = get_or_create_settings(db)
+    return {"settings": settings.to_dict()}
 
-    if "confidenceThreshold" in data:
-        try:
-            settings.confidence_threshold = max(0.01, min(1.0, float(data["confidenceThreshold"])))
-        except (ValueError, TypeError):
-            pass
-    if "captureInterface" in data:
-        settings.capture_interface = str(data["captureInterface"])
-    if "promiscuousMode" in data:
-        settings.promiscuous_mode = bool(data["promiscuousMode"])
-    if "flowIdleTimeout" in data:
-        try:
-            settings.flow_idle_timeout = max(1, min(300, int(data["flowIdleTimeout"])))
-        except (ValueError, TypeError):
-            pass
 
-    db.session.add(settings)
-    db.session.commit()
-    db.session.refresh(settings)
+@router.put("/api/settings")
+@router.put("/api/system/settings")
+def update_settings(payload: SettingsUpdateRequest, db: Session = Depends(get_db)):
+    settings = get_or_create_settings(db)
 
-    return jsonify({
-        "message": "NIDS configuration saved.",
-        "settings": settings.to_dict()
-    }), 200
+    if payload.operatingMode in ("live", "demo"):
+        settings.operating_mode = payload.operatingMode
+    if payload.confidenceThreshold is not None:
+        settings.confidence_threshold = max(0.01, min(1.0, float(payload.confidenceThreshold)))
+    if payload.captureInterface is not None:
+        settings.capture_interface = str(payload.captureInterface)
+    if payload.promiscuousMode is not None:
+        settings.promiscuous_mode = bool(payload.promiscuousMode)
+    if payload.flowIdleTimeout is not None:
+        settings.flow_idle_timeout = max(1, min(300, int(payload.flowIdleTimeout)))
+    if payload.assetCriticality in ("Low", "Medium", "High", "Critical"):
+        settings.asset_criticality = payload.assetCriticality
+    if payload.collectWindowsLogs is not None:
+        settings.collect_windows_logs = bool(payload.collectWindowsLogs)
+    if payload.collectNetworkFlows is not None:
+        settings.collect_network_flows = bool(payload.collectNetworkFlows)
+    if payload.collectProcessEvents is not None:
+        settings.collect_process_events = bool(payload.collectProcessEvents)
+    if payload.correlationWindowSec is not None:
+        settings.correlation_window_sec = int(payload.correlationWindowSec)
+    if payload.autoRecommendRemediation is not None:
+        settings.auto_recommend_remediation = bool(payload.autoRecommendRemediation)
+    if payload.verificationThresholdPct is not None:
+        settings.verification_threshold_pct = float(payload.verificationThresholdPct)
 
-@system_bp.post("/api/settings/reset")
-@system_bp.post("/api/system/settings/reset")
-def reset_settings():
-    settings = get_or_create_settings()
+    db.commit()
+    db.refresh(settings)
+
+    return {
+        "message": "CyberPulse configuration saved.",
+        "settings": settings.to_dict(),
+    }
+
+
+@router.post("/api/settings/reset")
+@router.post("/api/system/settings/reset")
+def reset_settings(db: Session = Depends(get_db)):
+    settings = get_or_create_settings(db)
+    settings.operating_mode = "live"
     settings.confidence_threshold = 0.80
     settings.capture_interface = "default"
     settings.promiscuous_mode = True
     settings.flow_idle_timeout = 5
-    db.session.commit()
+    settings.asset_criticality = "High"
+    settings.collect_windows_logs = True
+    settings.collect_network_flows = True
+    settings.collect_process_events = True
+    settings.correlation_window_sec = 300
+    settings.auto_recommend_remediation = True
+    settings.verification_threshold_pct = 60.0
+    db.commit()
+    db.refresh(settings)
 
-    return jsonify({
-        "message": "NIDS configuration reset to defaults.",
-        "settings": settings.to_dict()
-    }), 200
-
+    return {
+        "message": "CyberPulse configuration reset to defaults.",
+        "settings": settings.to_dict(),
+    }

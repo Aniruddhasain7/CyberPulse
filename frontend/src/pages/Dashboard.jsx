@@ -1,207 +1,355 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   Activity,
-  ShieldAlert,
   ShieldCheck,
-  Network,
-  TrendingUp,
-  Eye,
-} from 'lucide-react';
-import { TrafficChart, AttackChart } from '../components/Charts';
-import PacketModal from '../components/PacketModal';
+  ShieldAlert,
+  BellRing,
+  Radio,
+  FlaskConical,
+  Download,
+  Play,
+  Square,
+  ArrowRight,
+  CheckCircle2,
+  Info,
+} from "lucide-react";
+import { TrafficChart, AttackChart } from "../components/Charts";
+import ModeLabelBadge from "../components/ModeLabelBadge";
+import SeverityBadge from "../components/SeverityBadge";
+import { runDemoSimulation } from "../services/api";
 
-function StatCard({
-  title,
-  value,
-  subtitle,
-  icon: Icon,
-  colorScheme = 'cyan',
-}) {
+function StatCard({ title, value, subtitle, icon: Icon, colorScheme = "cyan" }) {
   const colorMap = {
-    cyan: {
-      gradient: 'from-cyan-950/30 via-[#070b14] to-[#04060a]',
-      border: 'border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_20px_rgba(0,240,255,0.25)]',
-      iconBg: 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 shadow-[0_0_10px_rgba(0,240,255,0.2)]',
-    },
-    emerald: {
-      gradient: 'from-emerald-950/30 via-[#070b14] to-[#04060a]',
-      border: 'border-emerald-500/30 hover:border-emerald-400 hover:shadow-[0_0_20px_rgba(168,85,247,0.25)]',
-      iconBg: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 shadow-[0_0_10px_rgba(16,185,129,0.2)]',
-    },
-    rose: {
-      gradient: 'from-rose-950/30 via-[#070b14] to-[#04060a]',
-      border: 'border-rose-500/30 hover:border-rose-400 hover:shadow-[0_0_20px_rgba(244,63,94,0.25)]',
-      iconBg: 'bg-rose-500/10 text-rose-400 border border-rose-500/30 shadow-[0_0_10px_rgba(244,63,94,0.2)]',
-    },
-    purple: {
-      gradient: 'from-purple-950/30 via-[#070b14] to-[#04060a]',
-      border: 'border-purple-500/30 hover:border-purple-400 hover:shadow-[0_0_20px_rgba(168,85,247,0.25)]',
-      iconBg: 'bg-purple-500/10 text-purple-400 border border-purple-500/30 shadow-[0_0_10px_rgba(168,85,247,0.2)]',
-    },
+    cyan: "from-cyan-950/30 via-[#070b14] to-[#04060a] border-cyan-500/30 text-cyan-400",
+    emerald: "from-emerald-950/30 via-[#070b14] to-[#04060a] border-emerald-500/30 text-emerald-400",
+    rose: "from-rose-950/30 via-[#070b14] to-[#04060a] border-rose-500/30 text-rose-400",
+    amber: "from-amber-950/30 via-[#070b14] to-[#04060a] border-amber-500/30 text-amber-400",
   };
-
-  const scheme = colorMap[colorScheme] || colorMap.cyan;
-
+  const cls = colorMap[colorScheme] || colorMap.cyan;
   return (
-    <div
-      className={`relative overflow-hidden rounded-2xl border ${scheme.border} bg-linear-to-br ${scheme.gradient} p-5 backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 shadow-[0_10px_30px_rgba(0,0,0,0.8)]`}
-    >
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 font-orbitron">
-          {title}
-        </span>
-        {Icon && (
-          <div className={`p-2.5 rounded-xl ${scheme.iconBg}`}>
-            <Icon className="w-4 h-4 stroke-[2.2]" />
-          </div>
-        )}
+    <div className={`rounded-2xl border bg-linear-to-br ${cls} p-5 shadow-lg`}>
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-semibold text-slate-300">{title}</span>
+        {Icon && <Icon className="w-4 h-4" />}
       </div>
-
-      <div className="text-3xl font-extrabold font-orbitron tracking-tight text-white mb-1.5 drop-shadow-[0_0_12px_rgba(255,255,255,0.2)]">
-        {value}
-      </div>
-
-      {subtitle && (
-        <div className="text-xs font-medium text-slate-400 flex items-center gap-1.5 font-mono">
-          <span>{subtitle}</span>
-        </div>
-      )}
+      <div className="text-3xl font-extrabold font-orbitron text-white mb-1">{value}</div>
+      {subtitle && <div className="text-xs text-slate-400">{subtitle}</div>}
     </div>
   );
 }
 
+const DEFAULT_SCENARIOS = [
+  {
+    id: "repeated_auth_failures",
+    name: "Repeated Auth Failures",
+    description: "Simulates repeated failed logins (Event ID 4625) to test brute-force detection and risk scoring.",
+    default_target_ip: "198.51.100.24",
+    default_target_port: 3389,
+  },
+  {
+    id: "suspicious_network_communication",
+    name: "Suspicious Network C2",
+    description: "Simulates outbound beaconing to a test IP to test AI detection, firewall blocking, and verification.",
+    default_target_ip: "198.51.100.42",
+    default_target_port: 4444,
+  },
+  {
+    id: "unusual_process_activity",
+    name: "Unusual Process Activity",
+    description: "Simulates suspicious PowerShell/script execution to test anomaly scoring and AI clues.",
+    default_target_ip: "198.51.100.55",
+    default_target_port: 8443,
+  },
+  {
+    id: "combined_incident",
+    name: "Combined Multi-Stage Attack",
+    description: "Simulates Recon -> Brute Force -> Unusual Process -> Outbound C2 in one grouped threat.",
+    default_target_ip: "198.51.100.42",
+    default_target_port: 4444,
+  },
+];
+
+const FRIENDLY_STEPS = [
+  { num: "1", title: "Watch Activity", desc: "Checks Windows logs & network traffic" },
+  { num: "2", title: "Spot & Score", desc: "AI finds threats & scores risk 0–100" },
+  { num: "3", title: "Ask & Protect", desc: "Blocks threats only with your approval" },
+  { num: "4", title: "Double-Check", desc: "Tests again to confirm threat stopped" },
+];
+
 export default function Dashboard({
   stats,
   trafficFlows = [],
-  alerts = [],
+  incidents = [],
   attackBreakdown = [],
+  scenarios = [],
   isMonitoring,
-  isTogglingMonitoring = false,
-  toggleAction = '',
+  onToggleMonitoring,
+  operatingMode = "live",
+  onSwitchMode,
+  onCollectWindows,
+  isCollectingWindows = false,
+  onRefresh,
   onNavigateTab,
-  captureInterface = 'default',
-  onChangeInterface,
+  onToast,
 }) {
-  const [selectedFlow, setSelectedFlow] = useState(null);
+  const [targetIp, setTargetIp] = useState("198.51.100.42");
+  const [targetPort, setTargetPort] = useState(4444);
+  const [runningScenario, setRunningScenario] = useState("");
+  const [justSimulated, setJustSimulated] = useState(null);
 
-  const totalFlows = stats?.total_flows ?? trafficFlows.length;
-  const normalFlows = stats?.normal_flows ?? trafficFlows.filter((f) => f.prediction && f.prediction.toLowerCase().includes('benign')).length;
-  const intrusionsDetected = stats?.intrusions_detected ?? alerts.length;
-  const detectionRate = totalFlows > 0 ? (stats?.detection_rate ?? (intrusionsDetected / totalFlows * 100).toFixed(1)) : '0.0';
+  const totalEvents = stats?.total_events ?? 0;
+  const totalIncidents = stats?.total_incidents ?? incidents.length;
+  const containedIncidents = stats?.contained_incidents ?? incidents.filter((i) => i.status === "Contained").length;
+  const pendingRemediations = stats?.pending_remediations ?? 0;
+  const recentIncidents = incidents.slice(0, 6);
+  const scenarioList = Array.isArray(scenarios) && scenarios.length > 0 ? scenarios : DEFAULT_SCENARIOS;
 
-  const recentDetections = alerts.slice(0, 7);
+  const handleRunSim = async (sc) => {
+    setRunningScenario(sc.id);
+    setJustSimulated(null);
+    try {
+      const res = await runDemoSimulation({
+        scenario: sc.id,
+        target_ip: targetIp || sc.default_target_ip,
+        target_port: Number(targetPort || sc.default_target_port),
+        event_count: 5,
+      });
+      setJustSimulated(res);
+      if (onToast) {
+        onToast({
+          message: `Demo complete: Created ${res.events_generated} test events and updated threats.`,
+          type: "success",
+        });
+      }
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      if (onToast) onToast({ message: err.message || "Simulation failed", type: "error" });
+    } finally {
+      setRunningScenario("");
+    }
+  };
 
   return (
-    <div className="space-y-6 font-mono text-xs">
-      <div className="relative overflow-hidden rounded-2xl border border-cyan-500/30 bg-[#070b14]/90 p-5 sm:p-6 backdrop-blur-2xl shadow-[0_10px_40px_rgba(0,0,0,0.9)]">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold uppercase tracking-wider transition-colors ${
-                  isTogglingMonitoring
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-[0_0_10px_rgba(245,158,11,0.3)]'
-                    : isMonitoring
-                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-[0_0_10px_rgba(0,255,157,0.3)]'
-                    : 'bg-slate-800 text-slate-400 border border-slate-700'
+    <div className="space-y-6 text-sm">
+      <div className="rounded-2xl border border-cyan-500/30 bg-[#070b14]/95 p-5 sm:p-6 shadow-xl space-y-5">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <ModeLabelBadge mode={operatingMode === "demo" ? "simulated" : "live"} />
+              {operatingMode === "live" && (
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                    isMonitoring
+                      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                      : "bg-slate-800 text-slate-400 border-slate-700"
+                  }`}
+                >
+                  {isMonitoring ? "Live Monitoring On" : "Live Monitoring Paused"}
+                </span>
+              )}
+            </div>
+
+            <h2 className="text-xl sm:text-2xl font-bold text-white font-orbitron">
+              Welcome to CyberPulse
+            </h2>
+            <p className="text-sm text-slate-300 max-w-2xl">
+              Your smart security assistant watches for suspicious activity, explains why something looks risky, and helps you block and verify threats safely.
+            </p>
+          </div>
+
+          {onSwitchMode && (
+            <div className="inline-flex rounded-xl bg-[#030508] p-1 border border-cyan-500/25 shrink-0 text-xs">
+              <button
+                onClick={() => onSwitchMode("live")}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold cursor-pointer ${
+                  operatingMode === "live" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
                 }`}
               >
-                {isTogglingMonitoring ? (
-                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-                ) : isMonitoring ? (
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 cyber-pulse-dot"></span>
-                ) : null}
-                {isTogglingMonitoring
-                  ? toggleAction === 'stopping' ? 'STOPPING CAPTURE...' : 'STARTING CAPTURE...'
-                  : isMonitoring ? 'PACKET CAPTURE ACTIVE' : 'PACKET CAPTURE STOPPED'}
-              </span>
-
-              <span className="px-2.5 py-1 rounded-full bg-[#030508] border border-cyan-500/25 text-cyan-300 text-[11px]">
-                NIDS MODE: OBSERVE & ANALYZE (IDS ONLY)
-              </span>
-            </div>
-
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-wide font-orbitron">
-              AI NETWORK INTRUSION DETECTION SYSTEM
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#030508] border border-cyan-500/30 text-xs font-mono">
-              <Network className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="text-slate-400">NIC:</span>
-              <select
-                value={captureInterface}
-                onChange={(e) => onChangeInterface && onChangeInterface(e.target.value)}
-                className="bg-transparent text-cyan-300 font-bold focus:outline-none cursor-pointer"
+                <Radio className="w-3.5 h-3.5" />
+                Live Mode
+              </button>
+              <button
+                onClick={() => onSwitchMode("demo")}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold cursor-pointer ${
+                  operatingMode === "demo" ? "bg-amber-500 text-slate-950" : "text-slate-400 hover:text-white"
+                }`}
               >
-                <option value="default" className="bg-[#070b14] text-white">Default Adapter</option>
-                <option value="Ethernet" className="bg-[#070b14] text-white">Ethernet</option>
-                <option value="Wi-Fi" className="bg-[#070b14] text-white">Wi-Fi</option>
-                <option value="Loopback" className="bg-[#070b14] text-white">Loopback (127.0.0.1)</option>
-              </select>
+                <FlaskConical className="w-3.5 h-3.5" />
+                Demo Simulator
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2">
+          {FRIENDLY_STEPS.map((st) => (
+            <div key={st.num} className="p-3 rounded-xl bg-[#030508] border border-slate-800/90 flex items-start gap-2.5">
+              <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-bold flex items-center justify-center shrink-0">
+                {st.num}
+              </span>
+              <div>
+                <div className="text-xs font-bold text-white">{st.title}</div>
+                <div className="text-[11px] text-slate-400 leading-snug mt-0.5">{st.desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {operatingMode === "live" ? (
+          <div className="pt-3 border-t border-cyan-500/15 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-slate-300">
+              <Info className="w-4 h-4 text-cyan-400 shrink-0" />
+              <span>
+                <strong>Live Mode:</strong> Scans real Windows Event Logs, running programs, and network connections on your PC.
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {onCollectWindows && (
+                <button
+                  onClick={onCollectWindows}
+                  disabled={isCollectingWindows}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{isCollectingWindows ? "Scanning..." : "Scan Windows Logs Now"}</span>
+                </button>
+              )}
+              {onToggleMonitoring && (
+                <button
+                  onClick={onToggleMonitoring}
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                    isMonitoring
+                      ? "bg-rose-500/20 border border-rose-500/40 text-rose-300"
+                      : "bg-cyan-500 text-slate-950 hover:bg-cyan-400"
+                  }`}
+                >
+                  {isMonitoring ? <><Square className="w-3.5 h-3.5 fill-current" /> Pause Live Monitor</> : <><Play className="w-3.5 h-3.5 fill-current" /> Start Live Monitor</>}
+                </button>
+              )}
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="pt-3 border-t border-amber-500/25 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-amber-200">
+                <strong>Demo Simulator Mode:</strong> Pick any practice attack below to see how CyberPulse detects, scores, blocks, and verifies it. <em>(Safe test data — not a real attack.)</em>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-slate-400">Test IP:</span>
+                <input
+                  type="text"
+                  value={targetIp}
+                  onChange={(e) => setTargetIp(e.target.value)}
+                  className="w-32 bg-[#030508] border border-amber-500/30 rounded-lg px-2 py-1 text-amber-200 font-mono"
+                />
+                <span className="text-slate-400">Port:</span>
+                <input
+                  type="number"
+                  value={targetPort}
+                  onChange={(e) => setTargetPort(Number(e.target.value))}
+                  className="w-16 bg-[#030508] border border-amber-500/30 rounded-lg px-2 py-1 text-amber-200 font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {scenarioList.map((sc) => (
+                <button
+                  key={sc.id}
+                  disabled={Boolean(runningScenario)}
+                  onClick={() => handleRunSim(sc)}
+                  className="p-3.5 rounded-xl bg-[#030508] hover:bg-amber-500/10 border border-amber-500/30 text-left transition-all cursor-pointer flex flex-col justify-between gap-2 disabled:opacity-60"
+                >
+                  <div>
+                    <div className="font-bold text-amber-300 text-xs flex items-center justify-between">
+                      <span>{sc.name}</span>
+                      <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">{sc.description}</p>
+                  </div>
+                  <span className="text-[11px] text-cyan-300 font-semibold">
+                    {runningScenario === sc.id ? "Running..." : "Click to Simulate →"}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {justSimulated && (
+              <div className="p-3.5 rounded-xl bg-emerald-950/25 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2 text-emerald-300 font-semibold">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>
+                    Simulated <strong>{justSimulated.scenario}</strong> ({justSimulated.events_generated} events). Next, inspect why it was flagged or block it!
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => onNavigateTab && onNavigateTab("incidents")}
+                    className="px-3 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-semibold cursor-pointer"
+                  >
+                    1. See Threats & Risk
+                  </button>
+                  <button
+                    onClick={() => onNavigateTab && onNavigateTab("remediation")}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold cursor-pointer flex items-center gap-1"
+                  >
+                    <span>2. Block & Verify</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          title="Total Flows"
-          value={totalFlows.toLocaleString()}
-          subtitle="Reconstructed 5-tuple flows"
+          title="Events Logged"
+          value={totalEvents.toLocaleString()}
+          subtitle={`Real: ${stats?.live_events ?? 0} • Demo: ${stats?.simulated_events ?? 0}`}
           icon={Activity}
           colorScheme="cyan"
         />
-
         <StatCard
-          title="Normal Flows"
-          value={normalFlows.toLocaleString()}
-          subtitle="Benign legitimate network activity"
-          icon={ShieldCheck}
-          colorScheme="emerald"
-        />
-
-        <StatCard
-          title="Intrusions Detected"
-          value={intrusionsDetected.toLocaleString()}
-          subtitle="AI-classified security threats"
+          title="Threats Found"
+          value={totalIncidents.toLocaleString()}
+          subtitle={`Active: ${stats?.open_incidents ?? 0} • Needs Review: ${stats?.escalated_incidents ?? 0}`}
           icon={ShieldAlert}
           colorScheme="rose"
         />
-
         <StatCard
-          title="Detection Rate"
-          value={`${detectionRate}%`}
-          subtitle="Threat ratio across traffic"
-          icon={TrendingUp}
-          colorScheme="purple"
+          title="Threats Stopped"
+          value={containedIncidents.toLocaleString()}
+          subtitle={`${stats?.verifications_count ?? 0} verified fix(es)`}
+          icon={ShieldCheck}
+          colorScheme="emerald"
+        />
+        <StatCard
+          title="Waiting for Approval"
+          value={pendingRemediations.toLocaleString()}
+          subtitle="Suggested fixes ready for you"
+          icon={BellRing}
+          colorScheme="amber"
         />
       </div>
 
-      <div>
-        <TrafficChart isLive={isMonitoring} flows={trafficFlows} />
-      </div>
+      <TrafficChart isLive={isMonitoring} flows={trafficFlows} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-1">
           <AttackChart data={attackBreakdown} />
         </div>
 
-        <div className="lg:col-span-2 rounded-2xl border border-cyan-500/25 bg-[#070a10]/90 backdrop-blur-xl shadow-[0_10px_35px_rgba(0,0,0,0.85)] p-5 space-y-4">
+        <div className="lg:col-span-2 rounded-2xl border border-cyan-500/25 bg-[#070a10]/90 p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-cyan-500/15 pb-3">
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-rose-400" />
-              <h3 className="text-sm font-bold text-white tracking-wide">
-                RECENT INTRUSION DETECTIONS
-              </h3>
-            </div>
+            <h3 className="text-sm font-bold text-white">Recent Threats & Incidents</h3>
             {onNavigateTab && (
               <button
-                onClick={() => onNavigateTab('alerts')}
-                className="text-cyan-400 hover:text-cyan-300 text-xs font-bold transition-colors cursor-pointer"
+                onClick={() => onNavigateTab("incidents")}
+                className="text-xs text-cyan-400 hover:text-cyan-300 font-semibold cursor-pointer"
               >
-                View All Alerts ({alerts.length}) →
+                See All ({incidents.length}) →
               </button>
             )}
           </div>
@@ -209,86 +357,36 @@ export default function Dashboard({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="text-cyan-400/80 border-b border-slate-800 text-[11px]">
-                  <th className="pb-2 font-semibold">TIME</th>
-                  <th className="pb-2 font-semibold">SOURCE IP</th>
-                  <th className="pb-2 font-semibold">DESTINATION IP</th>
-                  <th className="pb-2 font-semibold">PROTOCOL</th>
-                  <th className="pb-2 font-semibold">ATTACK TYPE</th>
-                  <th className="pb-2 font-semibold">CONFIDENCE</th>
-                  <th className="pb-2 text-right font-semibold">DETAILS</th>
+                <tr className="text-slate-400 border-b border-slate-800">
+                  <th className="pb-2">What Happened</th>
+                  <th className="pb-2">Source Type</th>
+                  <th className="pb-2">Severity</th>
+                  <th className="pb-2">Risk Score</th>
+                  <th className="pb-2">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/40 text-slate-300">
-                {recentDetections.length > 0 ? (
-                  recentDetections.map((alert) => (
+                {recentIncidents.length > 0 ? (
+                  recentIncidents.map((inc) => (
                     <tr
-                      key={alert.id}
-                      onClick={() => {
-                        if (alert.flow_id || alert.traffic_flow_id) {
-                          setSelectedFlow({
-                            id: alert.flow_id || alert.traffic_flow_id,
-                            source_ip: alert.source_ip,
-                            destination_ip: alert.destination_ip,
-                            protocol: alert.protocol || 'TCP',
-                            prediction: alert.attack_type,
-                            confidence: alert.confidence,
-                            timestamp: alert.timestamp,
-                            is_intrusion: true,
-                          });
-                        }
-                      }}
-                      className="hover:bg-rose-500/5 transition-colors cursor-pointer"
+                      key={inc.id}
+                      onClick={() => onNavigateTab && onNavigateTab("incidents")}
+                      className="hover:bg-cyan-500/5 cursor-pointer"
                     >
-                      <td className="py-2.5 text-slate-400 whitespace-nowrap">
-                        {alert.timestamp ? new Date(alert.timestamp).toLocaleTimeString() : 'Recent'}
+                      <td className="py-2.5 pr-3">
+                        <div className="font-semibold text-white truncate max-w-xs">{inc.title}</div>
+                        <div className="text-[11px] text-slate-400">{inc.event_count} related events</div>
                       </td>
-                      <td className="py-2.5 font-bold text-cyan-300 whitespace-nowrap">
-                        {alert.source_ip}
-                      </td>
-                      <td className="py-2.5 text-slate-300 whitespace-nowrap">
-                        {alert.destination_ip || '10.0.0.1'}
-                      </td>
-                      <td className="py-2.5 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                          {alert.protocol || 'TCP'}
-                        </span>
-                      </td>
-                      <td className="py-2.5 whitespace-nowrap">
-                        <span className="font-bold text-rose-400">
-                          {alert.attack_type}
-                        </span>
-                      </td>
-                      <td className="py-2.5 font-bold text-slate-200 whitespace-nowrap">
-                        {Math.round((alert.confidence || 0.85) * 100)}%
-                      </td>
-                      <td className="py-2.5 text-right whitespace-nowrap">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedFlow({
-                              id: alert.flow_id || alert.traffic_flow_id,
-                              source_ip: alert.source_ip,
-                              destination_ip: alert.destination_ip,
-                              protocol: alert.protocol || 'TCP',
-                              prediction: alert.attack_type,
-                              confidence: alert.confidence,
-                              timestamp: alert.timestamp,
-                              is_intrusion: true,
-                            });
-                          }}
-                          className="p-1 rounded text-cyan-400 hover:text-white hover:bg-cyan-500/10 cursor-pointer"
-                          title="Inspect Flow"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
+                      <td className="py-2.5 pr-3"><ModeLabelBadge mode={inc.mode} label={inc.data_label} /></td>
+                      <td className="py-2.5 pr-3"><SeverityBadge severity={inc.severity} /></td>
+                      <td className="py-2.5 pr-3 font-bold text-rose-400">{inc.risk_score}/100</td>
+                      <td className="py-2.5 font-semibold text-cyan-300">{inc.status}</td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={7} className="py-6 text-center text-slate-500 font-sans">
-                      No intrusion threats detected yet. Network traffic is normal.
+                    <td colSpan={5} className="py-8 text-center text-slate-400">
+                      No threats detected yet. Try scanning Windows logs in Live Mode or click a card in Demo Simulator!
                     </td>
                   </tr>
                 )}
@@ -297,13 +395,6 @@ export default function Dashboard({
           </div>
         </div>
       </div>
-
-      {selectedFlow && (
-        <PacketModal
-          flow={selectedFlow}
-          onClose={() => setSelectedFlow(null)}
-        />
-      )}
     </div>
   );
 }

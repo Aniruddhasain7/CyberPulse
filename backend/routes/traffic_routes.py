@@ -1,69 +1,62 @@
-from flask import Blueprint, jsonify, request
-from database.connection import db
-from models import TrafficFlow, Alert, MonitoringSession
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
 
-traffic_bp = Blueprint("traffic", __name__)
+from capture.packet_capture import reset_capture_state
+from database.connection import get_db
+from models import Alert, MonitoringSession, TrafficFlow
 
-@traffic_bp.get("/api/traffic")
-@traffic_bp.get("/api/flows")
-def get_traffic():
-    try:
-        limit = int(request.args.get("limit", 100))
-    except ValueError:
-        limit = 100
-    limit = max(1, min(limit, 500))
+router = APIRouter()
 
-    status_filter = request.args.get("status")
-    proto_filter = request.args.get("protocol")
 
-    query = TrafficFlow.query
+@router.get("/api/traffic")
+@router.get("/api/flows")
+def get_traffic(
+    limit: int = Query(default=100, ge=1, le=500),
+    status: str | None = None,
+    protocol: str | None = None,
+    db: Session = Depends(get_db),
+):
+    query = db.query(TrafficFlow)
 
-    if proto_filter:
-        query = query.filter(TrafficFlow.protocol == proto_filter.upper())
+    if protocol:
+        query = query.filter(TrafficFlow.protocol == protocol.upper())
 
-    if status_filter:
-        if status_filter.lower() == "normal":
+    if status:
+        if status.lower() == "normal":
             query = query.filter(TrafficFlow.prediction.ilike("%benign%"))
-        elif status_filter.lower() in ("intrusion", "suspicious", "malicious"):
+        elif status.lower() in ("intrusion", "suspicious", "malicious"):
             query = query.filter(~TrafficFlow.prediction.ilike("%benign%"))
 
     total_count = query.count()
     flows = query.order_by(TrafficFlow.timestamp.desc()).limit(limit).all()
-
     flow_data = [f.to_dict() for f in flows]
 
-    return jsonify({
+    return {
         "count": len(flow_data),
         "total": total_count,
         "flows": flow_data,
         "traffic": flow_data,
-    }), 200
+    }
 
-@traffic_bp.get("/api/traffic/<int:flow_id>")
-@traffic_bp.get("/api/flows/<int:flow_id>")
-def get_flow_detail(flow_id):
-    flow = db.session.get(TrafficFlow, flow_id)
+
+@router.get("/api/traffic/{flow_id}")
+@router.get("/api/flows/{flow_id}")
+def get_flow_detail(flow_id: int, db: Session = Depends(get_db)):
+    flow = db.get(TrafficFlow, flow_id)
     if not flow:
-        return jsonify({"error": "Flow not found."}), 404
+        raise HTTPException(status_code=404, detail="Flow not found.")
+    return flow.to_dict(include_features=True)
 
-    return jsonify(flow.to_dict(include_features=True)), 200
 
-@traffic_bp.delete("/api/traffic")
-@traffic_bp.delete("/api/flows")
-def clear_traffic():
-    try:
-        from capture.packet_capture import reset_capture_state
-
-        reset_capture_state()
-        Alert.query.delete(synchronize_session=False)
-        count = TrafficFlow.query.delete(synchronize_session=False)
-        MonitoringSession.query.delete(synchronize_session=False)
-        db.session.commit()
-
-        return jsonify({
-            "message": f"Cleared {count} traffic flow record(s) and associated alerts.",
-            "count": count
-        }), 200
-    except Exception as exc:
-        db.session.rollback()
-        return jsonify({"error": f"Failed to clear traffic: {str(exc)}"}), 500
+@router.delete("/api/traffic")
+@router.delete("/api/flows")
+def clear_traffic(db: Session = Depends(get_db)):
+    reset_capture_state()
+    db.query(Alert).delete(synchronize_session=False)
+    count = db.query(TrafficFlow).delete(synchronize_session=False)
+    db.query(MonitoringSession).delete(synchronize_session=False)
+    db.commit()
+    return {
+        "message": f"Cleared {count} traffic flow record(s) and associated alerts.",
+        "count": count,
+    }

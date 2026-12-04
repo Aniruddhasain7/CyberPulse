@@ -94,10 +94,10 @@ export default function TrafficTable({
             </div>
             <div>
               <h3 className="text-sm font-bold text-white tracking-wide">
-                CAPTURED NETWORK FLOWS ({filteredFlows.length})
+                Network Connections ({filteredFlows.length})
               </h3>
               <p className="text-[11px] text-slate-400 font-sans">
-                Real-time 5-tuple reconstructed flows. Click any flow to view detailed telemetry and 77 features.
+                Live connections observed on your device. Click any row to inspect details.
               </p>
             </div>
           </div>

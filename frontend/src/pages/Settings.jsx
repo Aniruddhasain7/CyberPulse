@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   Save,
   Cpu,
@@ -7,16 +7,30 @@ import {
   RotateCcw,
   Play,
   Square,
-} from 'lucide-react';
+} from "lucide-react";
 
 export default function Settings({
-  captureInterface = 'default',
+  operatingMode = "live",
+  onChangeOperatingMode,
+  captureInterface = "default",
   onChangeInterface,
   promiscuousMode = true,
   confidenceThreshold = 0.80,
   onChangeConfidenceThreshold,
   flowIdleTimeout = 5,
   onChangeFlowIdleTimeout,
+  assetCriticality = "High",
+  onChangeAssetCriticality,
+  collectWindowsLogs = true,
+  onToggleWindowsLogs,
+  collectNetworkFlows = true,
+  onToggleNetworkFlows,
+  collectProcessEvents = true,
+  onToggleProcessEvents,
+  correlationWindowSec = 300,
+  onChangeCorrelationWindow,
+  verificationThresholdPct = 60,
+  onChangeVerificationThreshold,
   onSaveSettings,
   onFactoryReset,
   isMonitoring = false,
@@ -29,10 +43,17 @@ export default function Settings({
     e.preventDefault();
     if (onSaveSettings) {
       await onSaveSettings({
+        operatingMode,
         captureInterface,
         promiscuousMode,
         confidenceThreshold,
         flowIdleTimeout: Number(flowIdleTimeout),
+        assetCriticality,
+        collectWindowsLogs,
+        collectNetworkFlows,
+        collectProcessEvents,
+        correlationWindowSec: Number(correlationWindowSec),
+        verificationThresholdPct: Number(verificationThresholdPct),
       });
     }
     setIsSaved(true);
@@ -40,25 +61,20 @@ export default function Settings({
   };
 
   return (
-    <div className="max-w-4xl space-y-6 font-mono text-xs">
-
-      <div className="p-5 rounded-2xl border border-cyan-500/25 bg-[#070b14]/90 backdrop-blur-xl shadow-[0_10px_35px_rgba(0,0,0,0.85)]">
-        <h2 className="text-xl font-bold text-white tracking-wide font-orbitron">
-          NIDS CONFIGURATION & PARAMETERS
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-400 font-sans mt-1">
-          Configure real network interface capture, flow reconstruction timeout, and AI detection confidence threshold. (IDS Only — Non-blocking observation).
+    <div className="max-w-4xl space-y-6 text-xs">
+      <div className="p-5 rounded-2xl border border-cyan-500/25 bg-[#070b14]/90">
+        <h2 className="text-xl font-bold text-white font-orbitron">Settings</h2>
+        <p className="text-xs sm:text-sm text-slate-300 mt-1">
+          Choose which activity sources CyberPulse watches, how sensitive threat alerts should be, and how important this computer is for risk scoring.
         </p>
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
-        <div className="rounded-2xl border border-cyan-500/25 bg-[#070b14]/90 p-5 backdrop-blur-xl shadow-[0_4px_25px_rgba(0,0,0,0.7)] space-y-4">
+        <div className="rounded-2xl border border-cyan-500/25 bg-[#070b14]/90 p-5 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-cyan-500/15">
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <Radio className="w-4 h-4 text-cyan-400" />
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider font-orbitron">
-                1. NETWORK PACKET CAPTURE
-              </h3>
+              <h3 className="text-sm font-bold text-white">1. Mode & What to Watch</h3>
             </div>
 
             {onToggleMonitoring && (
@@ -66,80 +82,123 @@ export default function Settings({
                 type="button"
                 onClick={onToggleMonitoring}
                 disabled={isTogglingMonitoring}
-                className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-xl font-bold text-xs transition-all ${
-                  isTogglingMonitoring
-                    ? 'bg-slate-800 text-slate-400'
-                    : isMonitoring
-                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30'
-                    : 'bg-cyan-500 text-slate-950 hover:bg-cyan-400 shadow-[0_0_15px_rgba(0,240,255,0.4)]'
+                className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-xl font-bold cursor-pointer ${
+                  isMonitoring
+                    ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                    : "bg-cyan-500 text-slate-950 hover:bg-cyan-400"
                 }`}
               >
-                {isMonitoring ? (
-                  <>
-                    <Square className="w-3.5 h-3.5 fill-current" />
-                    STOP CAPTURE
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    START CAPTURE
-                  </>
-                )}
+                {isMonitoring ? <><Square className="w-3.5 h-3.5 fill-current" /> Pause</> : <><Play className="w-3.5 h-3.5 fill-current" /> Start</>}
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-slate-300 font-semibold mb-1.5">
-                Capture Interface (NIC)
-              </label>
+              <label className="block text-slate-200 font-semibold mb-1.5">Default Mode</label>
               <select
-                value={captureInterface}
-                onChange={(e) => onChangeInterface && onChangeInterface(e.target.value)}
-                className="w-full bg-[#030508] border border-cyan-500/30 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-400"
+                value={operatingMode}
+                onChange={(e) => onChangeOperatingMode && onChangeOperatingMode(e.target.value)}
+                className="w-full bg-[#030508] border border-cyan-500/30 rounded-xl px-3 py-2 text-white"
               >
-                <option value="default">Default Adapter (Auto)</option>
-                <option value="Ethernet">Ethernet NIC</option>
-                <option value="Wi-Fi">Wi-Fi (Wireless Adapter)</option>
-                <option value="Loopback">Loopback (127.0.0.1)</option>
+                <option value="live">Live Mode (Real PC Activity)</option>
+                <option value="demo">Demo Simulator (Practice)</option>
               </select>
-              <span className="text-[10px] text-slate-500 mt-1 block">Selected network adapter for Scapy packet sniffing</span>
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1.5">
-                Flow Timeout (seconds)
-              </label>
+              <label className="block text-slate-200 font-semibold mb-1.5">Network Adapter</label>
+              <select
+                value={captureInterface}
+                onChange={(e) => onChangeInterface && onChangeInterface(e.target.value)}
+                className="w-full bg-[#030508] border border-cyan-500/30 rounded-xl px-3 py-2 text-white"
+              >
+                <option value="default">Automatic (Default)</option>
+                <option value="Ethernet">Ethernet</option>
+                <option value="Wi-Fi">Wi-Fi</option>
+                <option value="Loopback">Localhost (127.0.0.1)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-slate-200 font-semibold mb-1.5">Connection Timeout (sec)</label>
               <input
                 type="number"
                 value={flowIdleTimeout}
                 onChange={(e) => onChangeFlowIdleTimeout && onChangeFlowIdleTimeout(Number(e.target.value))}
                 min="1"
                 max="120"
-                className="w-full bg-[#030508] border border-cyan-500/30 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-400"
+                className="w-full bg-[#030508] border border-cyan-500/30 rounded-xl px-3 py-2 text-white"
               />
-              <span className="text-[10px] text-slate-500 mt-1 block">Idle inactivity duration before completing 5-tuple flow</span>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+            <label className="flex items-center gap-2 p-3 rounded-xl bg-[#030508] border border-slate-800 cursor-pointer">
+              <input type="checkbox" checked={collectWindowsLogs} onChange={onToggleWindowsLogs} className="accent-cyan-400" />
+              <span className="text-slate-200">Windows Event Logs</span>
+            </label>
+            <label className="flex items-center gap-2 p-3 rounded-xl bg-[#030508] border border-slate-800 cursor-pointer">
+              <input type="checkbox" checked={collectNetworkFlows} onChange={onToggleNetworkFlows} className="accent-cyan-400" />
+              <span className="text-slate-200">Live Network Traffic</span>
+            </label>
+            <label className="flex items-center gap-2 p-3 rounded-xl bg-[#030508] border border-slate-800 cursor-pointer">
+              <input type="checkbox" checked={collectProcessEvents} onChange={onToggleProcessEvents} className="accent-cyan-400" />
+              <span className="text-slate-200">Running Programs</span>
+            </label>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-cyan-500/25 bg-[#070b14]/90 p-5 backdrop-blur-xl shadow-[0_4px_25px_rgba(0,0,0,0.7)] space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-cyan-500/15">
+        <div className="rounded-2xl border border-cyan-500/25 bg-[#070b14]/90 p-5 space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-cyan-500/15">
             <Cpu className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-sm font-bold text-white uppercase tracking-wider font-orbitron">
-              2. DETECTION SETTINGS
-            </h3>
+            <h3 className="text-sm font-bold text-white">2. Risk Scoring & Sensitivity</h3>
           </div>
 
-          <div className="max-w-xl">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-slate-200 font-semibold mb-1.5">Device Importance</label>
+              <select
+                value={assetCriticality}
+                onChange={(e) => onChangeAssetCriticality && onChangeAssetCriticality(e.target.value)}
+                className="w-full bg-[#030508] border border-cyan-500/30 rounded-xl px-3 py-2 text-white"
+              >
+                <option value="Critical">Critical (Server / Primary PC)</option>
+                <option value="High">High (Workstation)</option>
+                <option value="Medium">Medium (Standard PC)</option>
+                <option value="Low">Low (Test Device)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-slate-200 font-semibold mb-1.5">Grouping Window (sec)</label>
+              <input
+                type="number"
+                min="30"
+                max="3600"
+                value={correlationWindowSec}
+                onChange={(e) => onChangeCorrelationWindow && onChangeCorrelationWindow(Number(e.target.value))}
+                className="w-full bg-[#030508] border border-cyan-500/30 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-200 font-semibold mb-1.5">Required Threat Drop (%)</label>
+              <input
+                type="number"
+                min="10"
+                max="100"
+                value={verificationThresholdPct}
+                onChange={(e) => onChangeVerificationThreshold && onChangeVerificationThreshold(Number(e.target.value))}
+                className="w-full bg-[#030508] border border-cyan-500/30 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+          </div>
+
+          <div className="max-w-xl pt-2">
             <div className="flex justify-between items-center mb-1.5">
-              <label className="text-slate-300 font-semibold">
-                Detection Confidence Threshold
-              </label>
-              <span className="text-cyan-400 font-bold font-mono">
-                {Math.round(confidenceThreshold * 100)}%
-              </span>
+              <label className="text-slate-200 font-semibold">Minimum AI Confidence to Alert</label>
+              <span className="text-cyan-400 font-bold">{Math.round(confidenceThreshold * 100)}%</span>
             </div>
             <input
               type="range"
@@ -148,15 +207,8 @@ export default function Settings({
               step="0.01"
               value={confidenceThreshold}
               onChange={(e) => onChangeConfidenceThreshold && onChangeConfidenceThreshold(Number(e.target.value))}
-              className="w-full accent-cyan-400 cursor-pointer mt-1"
+              className="w-full accent-cyan-400 cursor-pointer"
             />
-            <div className="flex justify-between text-[10px] text-slate-500 mt-0.5">
-              <span>50% (High Sensitivity)</span>
-              <span>99% (Strict Assurance)</span>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-2 font-sans">
-              Flows classified as intrusions with prediction confidence at or above this threshold generate formal intrusion alerts.
-            </p>
           </div>
         </div>
 
@@ -165,10 +217,10 @@ export default function Settings({
             <button
               type="button"
               onClick={onFactoryReset}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Defaults</span>
+              <span>Reset Everything</span>
             </button>
           )}
 
@@ -176,15 +228,15 @@ export default function Settings({
             {isSaved && (
               <span className="text-emerald-400 flex items-center gap-1 font-bold">
                 <CheckCircle2 className="w-4 h-4" />
-                Settings saved!
+                Saved!
               </span>
             )}
             <button
               type="submit"
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black tracking-wider shadow-[0_0_20px_rgba(0,240,255,0.4)] transition-all active:scale-95 cursor-pointer"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold cursor-pointer"
             >
-              <Save className="w-4 h-4 stroke-[2.5]" />
-              <span>SAVE CONFIGURATION</span>
+              <Save className="w-4 h-4" />
+              <span>Save Settings</span>
             </button>
           </div>
         </div>

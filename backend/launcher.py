@@ -1,0 +1,226 @@
+import argparse
+import os
+import sys
+import threading
+import time
+import urllib.request
+import webbrowser
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+
+from config import Config
+
+
+def _setup_logging():
+    Config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    log_path = Config.DATA_DIR / "cyberpulse.log"
+    if sys.stdout is None or sys.stderr is None:
+        log_file = open(log_path, "a", encoding="utf-8", buffering=1)
+        if sys.stdout is None:
+            sys.stdout = log_file
+        if sys.stderr is None:
+            sys.stderr = log_file
+
+
+_setup_logging()
+
+import uvicorn  # noqa: E402
+from app import app  # noqa: E402
+
+
+def _is_already_running(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(f"{url}/api/health", timeout=0.8) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def _open_browser_when_ready(url: str, stop_flag: threading.Event | None = None):
+    health_url = f"{url}/api/health"
+    for _ in range(60):
+        if stop_flag and stop_flag.is_set():
+            return
+        try:
+            with urllib.request.urlopen(health_url, timeout=1.0) as resp:
+                if resp.status == 200:
+                    webbrowser.open(url)
+                    return
+        except Exception:
+            time.sleep(0.25)
+
+
+def _run_desktop_window(url: str, server: uvicorn.Server, stop_flag: threading.Event):
+    import tkinter as tk
+
+    root = tk.Tk()
+    root.title("CyberPulse AI")
+    root.geometry("440x240")
+    root.resizable(False, False)
+    root.configure(bg="#050810")
+
+    # Set window icon if available
+    ico_candidates = [
+        Config.BUNDLE_DIR / "cyberpulse.ico",
+        Config.BASE_DIR.parent / "installer" / "cyberpulse.ico",
+    ]
+    for ico in ico_candidates:
+        if ico.exists():
+            try:
+                root.iconbitmap(str(ico))
+                break
+            except Exception:
+                pass
+
+    title_lbl = tk.Label(
+        root,
+        text="CYBERPULSE AI",
+        font=("Segoe UI", 15, "bold"),
+        fg="#22d3ee",
+        bg="#050810",
+    )
+    title_lbl.pack(pady=(18, 2))
+
+    sub_lbl = tk.Label(
+        root,
+        text="Threat Detection, Correlation & Verified Response",
+        font=("Segoe UI", 9),
+        fg="#94a3b8",
+        bg="#050810",
+    )
+    sub_lbl.pack()
+
+    status_lbl = tk.Label(
+        root,
+        text=f"● Running locally at {url}",
+        font=("Consolas", 10, "bold"),
+        fg="#34d399",
+        bg="#050810",
+    )
+    status_lbl.pack(pady=(14, 4))
+
+    db_lbl = tk.Label(
+        root,
+        text=f"Database: {Config.DB_PATH}",
+        font=("Consolas", 8),
+        fg="#64748b",
+        bg="#050810",
+        wraplength=410,
+    )
+    db_lbl.pack(pady=(0, 14))
+
+    btn_frame = tk.Frame(root, bg="#050810")
+    btn_frame.pack(pady=4)
+
+    tk.Button(
+        btn_frame,
+        text="Open Dashboard",
+        command=lambda: webbrowser.open(url),
+        font=("Segoe UI", 9, "bold"),
+        bg="#06b6d4",
+        fg="#020617",
+        activebackground="#22d3ee",
+        relief="flat",
+        padx=14,
+        pady=6,
+        cursor="hand2",
+    ).pack(side="left", padx=5)
+
+    def open_data_dir():
+        try:
+            os.startfile(str(Config.DATA_DIR))
+        except Exception:
+            pass
+
+    tk.Button(
+        btn_frame,
+        text="Data Folder",
+        command=open_data_dir,
+        font=("Segoe UI", 9, "bold"),
+        bg="#0f172a",
+        fg="#e2e8f0",
+        activebackground="#1e293b",
+        relief="flat",
+        padx=12,
+        pady=6,
+        cursor="hand2",
+    ).pack(side="left", padx=5)
+
+    def shutdown():
+        stop_flag.set()
+        server.should_exit = True
+        root.destroy()
+
+    tk.Button(
+        btn_frame,
+        text="Stop & Exit",
+        command=shutdown,
+        font=("Segoe UI", 9, "bold"),
+        bg="#881337",
+        fg="#ffe4e6",
+        activebackground="#be123c",
+        relief="flat",
+        padx=12,
+        pady=6,
+        cursor="hand2",
+    ).pack(side="left", padx=5)
+
+    root.protocol("WM_DELETE_WINDOW", shutdown)
+    root.mainloop()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="CyberPulse AI Standalone Launcher")
+    parser.add_argument("--headless", action="store_true", help="Run without desktop control window")
+    parser.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
+    args = parser.parse_args()
+
+    url = f"http://{Config.HOST}:{Config.PORT}"
+
+    # Single-instance guard: if already running, open dashboard and exit cleanly
+    if _is_already_running(url):
+        print(f"[CyberPulse AI] Already running at {url}. Opening dashboard...")
+        if not args.no_browser:
+            webbrowser.open(url)
+        return
+
+    print(f"[CyberPulse AI] Starting standalone server at {url}")
+    print(f"[CyberPulse AI] Local SQLite DB: {Config.DB_PATH}")
+
+    stop_flag = threading.Event()
+    if not args.no_browser:
+        threading.Thread(
+            target=_open_browser_when_ready, args=(url, stop_flag), daemon=True
+        ).start()
+
+    uv_config = uvicorn.Config(
+        app,
+        host=Config.HOST,
+        port=Config.PORT,
+        log_level="info",
+        log_config=None,
+    )
+    server = uvicorn.Server(uv_config)
+
+    if args.headless:
+        server.run()
+        return
+
+    server_thread = threading.Thread(target=server.run, daemon=True)
+    server_thread.start()
+
+    try:
+        _run_desktop_window(url, server, stop_flag)
+    except Exception:
+        # Fallback if display/Tk unavailable
+        while server_thread.is_alive():
+            time.sleep(0.5)
+    finally:
+        stop_flag.set()
+        server.should_exit = True
+        server_thread.join(timeout=2.0)
+
+
+if __name__ == "__main__":
+    main()

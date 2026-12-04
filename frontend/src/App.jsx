@@ -2,21 +2,16 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
 import Dashboard from "./pages/Dashboard";
-import Traffic from "./pages/Traffic";
-import Alerts from "./pages/Alerts";
+import EventMonitoring from "./pages/EventMonitoring";
+import IncidentAnalysis from "./pages/IncidentAnalysis";
+import RemediationCentre from "./pages/RemediationCentre";
+import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import {
   checkBackendHealth,
   fetchStatistics,
   fetchTraffic,
   clearTraffic,
-  clearAllAlerts,
-  fetchAlerts,
-  resolveAlert,
-  resolveAllAlerts,
-  updateAlertStatus,
-  deleteAlert,
-  clearResolvedAlerts,
   fetchSettings,
   apiSaveSettings,
   apiResetSettings,
@@ -24,6 +19,16 @@ import {
   stopMonitoring,
   fetchMonitoringStatus,
   fetchModelInfo,
+  switchOperatingMode,
+  collectWindowsEvents,
+  fetchEvents,
+  clearEvents,
+  fetchIncidents,
+  fetchRiskPolicy,
+  fetchRemediations,
+  fetchVerifications,
+  fetchSimulatorScenarios,
+  fetchAuditLogs,
 } from "./services/api";
 
 export default function App() {
@@ -33,26 +38,45 @@ export default function App() {
   const [isMonitoring, setIsMonitoring] = useState(false);
   const [isTogglingMonitoring, setIsTogglingMonitoring] = useState(false);
   const [toggleAction, setToggleAction] = useState("");
-  const [packetCount, setPacketCount] = useState(0);
-  const [sessionPackets, setSessionPackets] = useState(0);
-  const [totalPackets, setTotalPackets] = useState(0);
+  const [isCollectingWindows, setIsCollectingWindows] = useState(false);
 
+  const [operatingMode, setOperatingMode] = useState("live");
   const [captureInterface, setCaptureInterface] = useState("default");
   const [promiscuousMode, setPromiscuousMode] = useState(true);
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.80);
   const [flowIdleTimeout, setFlowIdleTimeout] = useState(5);
+  const [assetCriticality, setAssetCriticality] = useState("High");
+  const [collectWindowsLogs, setCollectWindowsLogs] = useState(true);
+  const [collectNetworkFlows, setCollectNetworkFlows] = useState(true);
+  const [collectProcessEvents, setCollectProcessEvents] = useState(true);
+  const [correlationWindowSec, setCorrelationWindowSec] = useState(300);
+  const [verificationThresholdPct, setVerificationThresholdPct] = useState(60);
 
   const [backendStatus, setBackendStatus] = useState("standby");
+  const [windowsAdmin, setWindowsAdmin] = useState(false);
   const [isModelOnline, setIsModelOnline] = useState(true);
+  const [modelInfo, setModelInfo] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [toast, setToast] = useState(null);
 
   const [stats, setStats] = useState(null);
   const [attackBreakdown, setAttackBreakdown] = useState([]);
   const [trafficFlows, setTrafficFlows] = useState([]);
-  const [alerts, setAlerts] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [incidents, setIncidents] = useState([]);
+  const [riskPolicy, setRiskPolicy] = useState(null);
+  const [remediations, setRemediations] = useState([]);
+  const [verifications, setVerifications] = useState([]);
+  const [scenarios, setScenarios] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
 
   const isTogglingRef = useRef(false);
+  const modeLockUntilRef = useRef(0);
+
+  const showToast = useCallback((t) => {
+    setToast(t);
+    setTimeout(() => setToast(null), 4500);
+  }, []);
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setIsRefreshing(true);
@@ -67,44 +91,65 @@ export default function App() {
       const [
         statsRes,
         trafficRes,
-        alertRes,
         settingsRes,
         monStatusRes,
         modelRes,
+        eventsRes,
+        incidentsRes,
+        riskRes,
+        remRes,
+        verRes,
+        simRes,
+        auditRes,
       ] = await Promise.allSettled([
         fetchStatistics(),
         fetchTraffic(50),
-        fetchAlerts("", 50),
         fetchSettings(),
         fetchMonitoringStatus(),
         fetchModelInfo(),
+        fetchEvents({ limit: 120 }),
+        fetchIncidents({ limit: 80 }),
+        fetchRiskPolicy(),
+        fetchRemediations(80),
+        fetchVerifications(80),
+        fetchSimulatorScenarios(),
+        fetchAuditLogs(100),
       ]);
 
       if (statsRes.status === "fulfilled" && statsRes.value) {
         setStats(statsRes.value);
-        if (statsRes.value.attack_distribution) {
-          setAttackBreakdown(statsRes.value.attack_distribution);
-        }
+        if (statsRes.value.attack_distribution) setAttackBreakdown(statsRes.value.attack_distribution);
       }
-      if (trafficRes.status === "fulfilled" && Array.isArray(trafficRes.value)) {
-        setTrafficFlows(trafficRes.value);
+      if (trafficRes.status === "fulfilled" && Array.isArray(trafficRes.value)) setTrafficFlows(trafficRes.value);
+      if (eventsRes.status === "fulfilled" && Array.isArray(eventsRes.value)) setEvents(eventsRes.value);
+      if (incidentsRes.status === "fulfilled" && Array.isArray(incidentsRes.value)) setIncidents(incidentsRes.value);
+      if (riskRes.status === "fulfilled" && riskRes.value) setRiskPolicy(riskRes.value);
+      if (remRes.status === "fulfilled" && remRes.value) {
+        setRemediations(remRes.value.remediations || []);
+        if (remRes.value.windows_admin !== undefined) setWindowsAdmin(Boolean(remRes.value.windows_admin));
       }
-      if (alertRes.status === "fulfilled" && Array.isArray(alertRes.value)) {
-        setAlerts(alertRes.value);
-      }
+      if (verRes.status === "fulfilled" && Array.isArray(verRes.value)) setVerifications(verRes.value);
+      if (simRes.status === "fulfilled" && Array.isArray(simRes.value)) setScenarios(simRes.value);
+      if (auditRes.status === "fulfilled" && Array.isArray(auditRes.value)) setAuditLogs(auditRes.value);
+
       if (settingsRes.status === "fulfilled" && settingsRes.value) {
         const s = settingsRes.value;
-        if (s.confidenceThreshold !== undefined)
-          setConfidenceThreshold(s.confidenceThreshold);
+        if (s.operatingMode && Date.now() > modeLockUntilRef.current) setOperatingMode(s.operatingMode);
+        if (s.confidenceThreshold !== undefined) setConfidenceThreshold(s.confidenceThreshold);
         if (s.captureInterface) setCaptureInterface(s.captureInterface);
-        if (s.promiscuousMode !== undefined)
-          setPromiscuousMode(s.promiscuousMode);
-        if (s.flowIdleTimeout !== undefined)
-          setFlowIdleTimeout(s.flowIdleTimeout);
+        if (s.promiscuousMode !== undefined) setPromiscuousMode(s.promiscuousMode);
+        if (s.flowIdleTimeout !== undefined) setFlowIdleTimeout(s.flowIdleTimeout);
+        if (s.assetCriticality) setAssetCriticality(s.assetCriticality);
+        if (s.collectWindowsLogs !== undefined) setCollectWindowsLogs(s.collectWindowsLogs);
+        if (s.collectNetworkFlows !== undefined) setCollectNetworkFlows(s.collectNetworkFlows);
+        if (s.collectProcessEvents !== undefined) setCollectProcessEvents(s.collectProcessEvents);
+        if (s.correlationWindowSec !== undefined) setCorrelationWindowSec(s.correlationWindowSec);
+        if (s.verificationThresholdPct !== undefined) setVerificationThresholdPct(s.verificationThresholdPct);
       }
 
       if (modelRes.status === "fulfilled" && modelRes.value) {
-        setIsModelOnline(Boolean(modelRes.value.loaded));
+        setModelInfo(modelRes.value);
+        setIsModelOnline(Boolean(modelRes.value.loaded || modelRes.value.ml_pipeline?.random_forest_loaded));
       }
 
       if (
@@ -114,31 +159,16 @@ export default function App() {
       ) {
         const monStatus = monStatusRes.value;
         setIsMonitoring(monStatus.running);
-        if (monStatus.packets_captured !== undefined) setPacketCount(monStatus.packets_captured);
-        if (monStatus.session_packets !== undefined) setSessionPackets(monStatus.session_packets);
-        if (monStatus.total_packets !== undefined) setTotalPackets(monStatus.total_packets);
-        if (monStatus.model_online !== undefined) setIsModelOnline(monStatus.model_online);
+        if (monStatus.operating_mode && Date.now() > modeLockUntilRef.current) setOperatingMode(monStatus.operating_mode);
+        if (monStatus.windows_admin !== undefined) setWindowsAdmin(Boolean(monStatus.windows_admin));
       }
 
       setBackendStatus("connected");
-    } catch (err) {
-      console.warn("Backend sync warning:", err.message);
-      checkBackendHealth()
-        .then((h) => {
-          if (!h.online) setBackendStatus("offline");
-        })
-        .catch(() => setBackendStatus("offline"));
+    } catch {
+      setBackendStatus("offline");
     } finally {
       if (!silent) setIsRefreshing(false);
     }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    checkBackendHealth().then((res) => {
-      if (active) setBackendStatus(res.online ? "connected" : "offline");
-    });
-    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -148,26 +178,8 @@ export default function App() {
   useEffect(() => {
     if (!isMonitoring) return;
     const interval = setInterval(() => {
-      if (isTogglingRef.current) return;
-      fetchMonitoringStatus().then((status) => {
-        if (isTogglingRef.current) return;
-        if (status && status.running !== undefined) {
-          setIsMonitoring(status.running);
-          if (status.packets_captured !== undefined) setPacketCount(status.packets_captured);
-          if (status.session_packets !== undefined) setSessionPackets(status.session_packets);
-          if (status.total_packets !== undefined) setTotalPackets(status.total_packets);
-          if (status.model_online !== undefined) setIsModelOnline(status.model_online);
-        }
-      }).catch(() => {});
-    }, 1500);
-    return () => clearInterval(interval);
-  }, [isMonitoring]);
-
-  useEffect(() => {
-    if (!isMonitoring) return;
-    const interval = setInterval(() => {
       if (!isTogglingRef.current) loadData(true);
-    }, 4500);
+    }, 3500);
     return () => clearInterval(interval);
   }, [isMonitoring, loadData]);
 
@@ -175,7 +187,6 @@ export default function App() {
     if (isTogglingRef.current) return;
     isTogglingRef.current = true;
     setIsTogglingMonitoring(true);
-
     const action = isMonitoring ? "stopping" : "starting";
     setToggleAction(action);
 
@@ -184,119 +195,102 @@ export default function App() {
         await stopMonitoring();
         setIsMonitoring(false);
       } else {
-        await startMonitoring(captureInterface || "default");
+        await startMonitoring(captureInterface || "default", operatingMode);
         setIsMonitoring(true);
       }
-
-      const status = await fetchMonitoringStatus();
-      if (status && status.running !== undefined) {
-        setIsMonitoring(status.running);
-        if (status.packets_captured !== undefined) setPacketCount(status.packets_captured);
-        if (status.session_packets !== undefined) setSessionPackets(status.session_packets);
-        if (status.total_packets !== undefined) setTotalPackets(status.total_packets);
-      }
+      await loadData(true);
     } catch (err) {
-      console.error("Monitoring toggle error:", err);
+      showToast({ message: err.message || "Monitoring error", type: "error" });
     } finally {
       setIsTogglingMonitoring(false);
       setToggleAction("");
       isTogglingRef.current = false;
-      loadData(true);
+    }
+  };
+
+  const handleSwitchMode = async (mode) => {
+    modeLockUntilRef.current = Date.now() + 5000;
+    setOperatingMode(mode);
+    if (mode === "demo") {
+      setActiveTab("dashboard");
+    }
+    try {
+      await switchOperatingMode(mode);
+      showToast({
+        message: mode === "demo"
+          ? "Demo Simulator active — pick any attack card on Overview to test."
+          : "Live Mode active — monitoring real Windows activity.",
+        type: "success",
+      });
+      await loadData(true);
+    } catch (err) {
+      showToast({ message: err.message, type: "error" });
+    }
+  };
+
+  const handleCollectWindows = async () => {
+    setIsCollectingWindows(true);
+    try {
+      const res = await collectWindowsEvents();
+      showToast({ message: `Collected ${res.total_collected || 0} live event(s).`, type: "success" });
+      await loadData(true);
+    } catch (err) {
+      showToast({ message: err.message || "Collection failed", type: "error" });
+    } finally {
+      setIsCollectingWindows(false);
+    }
+  };
+
+  const handleClearEvents = async (mode = "") => {
+    try {
+      const res = await clearEvents(mode);
+      showToast({ message: res?.message || "Cleared events.", type: "success" });
+      await loadData();
+    } catch (err) {
+      showToast({ message: err.message, type: "error" });
     }
   };
 
   const handleClearTraffic = async () => {
-    setIsMonitoring(false);
-    setTrafficFlows([]);
-    setAlerts([]);
-    setAttackBreakdown([]);
-    setPacketCount(0);
-    setSessionPackets(0);
-    setTotalPackets(0);
     try {
       await clearTraffic();
       await loadData();
-    } catch (err) {
-      console.error("Failed to clear traffic:", err);
-    }
-  };
-
-  const handleClearAllAlerts = async () => {
-    setAlerts([]);
-    setAttackBreakdown([]);
-    try {
-      await clearAllAlerts();
-      await loadData();
-    } catch (err) {
-      console.error("Failed to clear all alerts:", err);
-    }
-  };
-
-  const handleResolveAlert = async (id) => {
-    setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, status: "Acknowledged" } : a)));
-    try { await resolveAlert(id); loadData(); } catch (err) { console.error(err); }
-  };
-
-  const handleUpdateAlertStatus = async (id, status) => {
-    setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
-    try { await updateAlertStatus(id, status); } catch (err) { console.error(err); loadData(); }
-  };
-
-  const handleResolveAll = async () => {
-    setAlerts((prev) => prev.map((a) => ({ ...a, status: "Acknowledged" })));
-    try { await resolveAllAlerts(); loadData(); } catch (err) { console.error(err); }
-  };
-
-  const handleDeleteAlert = async (id) => {
-    setAlerts((prev) => prev.filter((a) => a.id !== id));
-    try { await deleteAlert(id); loadData(); } catch (err) { console.error(err); }
-  };
-
-  const handleClearResolvedAlerts = async () => {
-    setAlerts((prev) => prev.filter((a) => a.status !== "Resolved"));
-    try { await clearResolvedAlerts(); loadData(); } catch (err) { console.error(err); }
+    } catch {}
   };
 
   const handleSaveSettings = async (partial = {}) => {
-    const payload = {
-      confidenceThreshold,
-      captureInterface,
-      promiscuousMode,
-      flowIdleTimeout,
-      ...partial,
-    };
     try {
-      const res = await apiSaveSettings(payload);
-      if (res?.settings) {
-        const s = res.settings;
-        if (s.confidenceThreshold !== undefined) setConfidenceThreshold(s.confidenceThreshold);
-        if (s.captureInterface) setCaptureInterface(s.captureInterface);
-        if (s.promiscuousMode !== undefined) setPromiscuousMode(s.promiscuousMode);
-        if (s.flowIdleTimeout !== undefined) setFlowIdleTimeout(s.flowIdleTimeout);
-      }
-    } catch (err) { console.error("Failed to save settings:", err); }
+      await apiSaveSettings(partial);
+      await loadData(true);
+      showToast({ message: "Configuration saved.", type: "success" });
+    } catch (err) {
+      showToast({ message: err.message, type: "error" });
+    }
   };
 
   const handleFactoryReset = async () => {
     try {
       await apiResetSettings();
-      await clearResolvedAlerts();
+      await clearEvents();
       await clearTraffic();
-      loadData();
-    } catch (err) { console.error("Factory reset error:", err); loadData(); }
+      await loadData();
+      showToast({ message: "Reset to defaults.", type: "success" });
+    } catch {}
   };
 
-  const unresolvedAlertCount = alerts.filter((a) => a.status === "Unresolved").length;
+  const pendingRemediations = remediations.filter((r) => r.approval_status === "Pending Approval").length;
+
   const titles = {
-    dashboard: "NIDS Dashboard",
-    traffic: "Live Traffic Flows",
-    alerts: "AI Intrusion Alerts",
-    settings: "NIDS Configuration",
+    dashboard: "Overview",
+    events: "Activity Log",
+    incidents: "Threats & Risk",
+    remediation: "Protection & Fix",
+    reports: "Reports",
+    settings: "Settings",
   };
 
   return (
     <div className="min-h-screen bg-[#030508] text-slate-100 flex flex-col antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
-
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -306,37 +300,33 @@ export default function App() {
         toggleAction={toggleAction}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
-        packetCount={packetCount}
-        sessionPackets={sessionPackets}
-        totalPackets={totalPackets}
-        alertCount={unresolvedAlertCount}
+        totalEvents={events.length}
+        incidentCount={incidents.filter((i) => i.status !== "Contained" && i.status !== "Closed").length}
+        pendingRemediations={pendingRemediations}
+        operatingMode={operatingMode}
       />
 
       <div className="lg:pl-64 flex flex-col flex-1 min-w-0">
         <Navbar
-          pageTitle={titles[activeTab] || "CyberPulse AI-NIDS"}
+          pageTitle={titles[activeTab] || "CyberPulse AI"}
           onMenuClick={() => setIsSidebarOpen(true)}
           backendStatus={backendStatus}
           isModelOnline={isModelOnline}
-          onRefresh={loadData}
+          onRefresh={() => loadData(false)}
           isRefreshing={isRefreshing}
-          alertCount={unresolvedAlertCount}
-          alerts={alerts}
-          onResolveAlert={handleResolveAlert}
-          onResolveAll={handleResolveAll}
+          incidents={incidents}
           onNavigateTab={setActiveTab}
-          isMonitoring={isMonitoring}
-          onToggleMonitoring={handleToggleMonitoring}
-          isTogglingMonitoring={isTogglingMonitoring}
-          toggleAction={toggleAction}
+          operatingMode={operatingMode}
+          onSwitchMode={handleSwitchMode}
+          activeTab={activeTab}
         />
 
         {toast && (
           <div
-            className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl border text-xs font-mono font-bold shadow-2xl flex items-center gap-2.5 backdrop-blur-md transition-all ${
+            className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl border text-xs font-mono font-bold shadow-2xl flex items-center gap-2.5 backdrop-blur-md ${
               toast.type === "success"
-                ? "bg-emerald-950/90 border-emerald-500/50 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.3)]"
-                : "bg-rose-950/90 border-rose-500/50 text-rose-300 shadow-[0_0_20px_rgba(244,63,94,0.3)]"
+                ? "bg-emerald-950/90 border-emerald-500/50 text-emerald-300"
+                : "bg-rose-950/90 border-rose-500/50 text-rose-300"
             }`}
           >
             <span>{toast.message}</span>
@@ -345,23 +335,15 @@ export default function App() {
         )}
 
         {backendStatus === "offline" && (
-          <div className="bg-linear-to-r from-rose-950/95 via-red-900/90 to-rose-950/95 border-b border-rose-500/50 px-4 sm:px-6 py-2.5 flex items-center justify-between text-xs text-rose-200 shadow-[0_4px_25px_rgba(244,63,94,0.25)] z-20 sticky top-16 font-mono">
-            <div className="flex items-center gap-2.5">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
-              </span>
-              <span className="font-bold text-rose-300 font-orbitron tracking-wider">BACKEND DISCONNECTED</span>
-              <span className="text-slate-300 hidden md:inline">
-                Flask API offline — run <code className="text-emerald-400 bg-black/50 px-1.5 py-0.5 rounded">python app.py</code> in backend.
-              </span>
-            </div>
+          <div className="bg-rose-950/95 border-b border-rose-500/50 px-4 sm:px-6 py-2.5 flex items-center justify-between text-xs text-rose-200 z-20 sticky top-16 font-mono">
+            <span>
+              <strong className="text-rose-300 font-orbitron">BACKEND DISCONNECTED:</strong> Start backend or launch CyberPulse AI.
+            </span>
             <button
-              onClick={loadData}
-              disabled={isRefreshing}
-              className="px-3 py-1 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 rounded-lg text-rose-200 text-xs font-semibold font-orbitron tracking-wider transition-all active:scale-95 cursor-pointer"
+              onClick={() => loadData(false)}
+              className="px-3 py-1 bg-rose-500/20 border border-rose-500/40 rounded-lg text-rose-200 font-bold cursor-pointer"
             >
-              {isRefreshing ? "PINGING..." : "RETRY"}
+              RETRY
             </button>
           </div>
         )}
@@ -371,60 +353,90 @@ export default function App() {
             <Dashboard
               stats={stats}
               trafficFlows={trafficFlows}
-              alerts={alerts}
+              incidents={incidents}
               attackBreakdown={attackBreakdown}
+              scenarios={scenarios}
               isMonitoring={isMonitoring}
-              isTogglingMonitoring={isTogglingMonitoring}
-              toggleAction={toggleAction}
+              onToggleMonitoring={handleToggleMonitoring}
+              operatingMode={operatingMode}
+              onSwitchMode={handleSwitchMode}
+              onCollectWindows={handleCollectWindows}
+              isCollectingWindows={isCollectingWindows}
+              onRefresh={() => loadData(true)}
               onNavigateTab={setActiveTab}
-              captureInterface={captureInterface}
-              onChangeInterface={setCaptureInterface}
+              onToast={showToast}
             />
           )}
 
-          {activeTab === "traffic" && (
-            <Traffic
+          {activeTab === "events" && (
+            <EventMonitoring
+              events={events}
               trafficFlows={trafficFlows}
-              onRefresh={loadData}
+              onRefresh={() => loadData(false)}
               isRefreshing={isRefreshing}
-              isMonitoring={isMonitoring}
+              onCollectWindows={handleCollectWindows}
+              isCollectingWindows={isCollectingWindows}
+              onClearEvents={handleClearEvents}
               onClearTraffic={handleClearTraffic}
-              captureInterface={captureInterface}
-              onChangeInterface={setCaptureInterface}
             />
           )}
 
-          {activeTab === "alerts" && (
-            <Alerts
-              alerts={alerts}
-              attackBreakdown={attackBreakdown}
-              onResolveAlert={handleResolveAlert}
-              onResolveAll={handleResolveAll}
-              onUpdateAlertStatus={handleUpdateAlertStatus}
-              onDeleteAlert={handleDeleteAlert}
-              onClearResolved={handleClearResolvedAlerts}
-              onClearAll={handleClearAllAlerts}
-              onRefresh={loadData}
-              isRefreshing={isRefreshing}
+          {activeTab === "incidents" && (
+            <IncidentAnalysis
+              incidents={incidents}
+              riskPolicy={riskPolicy}
+              modelInfo={modelInfo}
+              onNavigateTab={setActiveTab}
+            />
+          )}
+
+          {activeTab === "remediation" && (
+            <RemediationCentre
+              remediations={remediations}
+              verifications={verifications}
+              windowsAdmin={windowsAdmin}
+              onRefresh={() => loadData(true)}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === "reports" && (
+            <Reports
+              incidents={incidents}
+              remediations={remediations}
+              verifications={verifications}
+              auditLogs={auditLogs}
             />
           )}
 
           {activeTab === "settings" && (
             <Settings
+              operatingMode={operatingMode}
+              onChangeOperatingMode={setOperatingMode}
               captureInterface={captureInterface}
               onChangeInterface={setCaptureInterface}
               promiscuousMode={promiscuousMode}
-              onTogglePromiscuous={() => setPromiscuousMode(!promiscuousMode)}
               confidenceThreshold={confidenceThreshold}
               onChangeConfidenceThreshold={setConfidenceThreshold}
               flowIdleTimeout={flowIdleTimeout}
               onChangeFlowIdleTimeout={setFlowIdleTimeout}
+              assetCriticality={assetCriticality}
+              onChangeAssetCriticality={setAssetCriticality}
+              collectWindowsLogs={collectWindowsLogs}
+              onToggleWindowsLogs={() => setCollectWindowsLogs(!collectWindowsLogs)}
+              collectNetworkFlows={collectNetworkFlows}
+              onToggleNetworkFlows={() => setCollectNetworkFlows(!collectNetworkFlows)}
+              collectProcessEvents={collectProcessEvents}
+              onToggleProcessEvents={() => setCollectProcessEvents(!collectProcessEvents)}
+              correlationWindowSec={correlationWindowSec}
+              onChangeCorrelationWindow={setCorrelationWindowSec}
+              verificationThresholdPct={verificationThresholdPct}
+              onChangeVerificationThreshold={setVerificationThresholdPct}
               onSaveSettings={handleSaveSettings}
               onFactoryReset={handleFactoryReset}
               isMonitoring={isMonitoring}
               onToggleMonitoring={handleToggleMonitoring}
               isTogglingMonitoring={isTogglingMonitoring}
-              toggleAction={toggleAction}
             />
           )}
         </main>

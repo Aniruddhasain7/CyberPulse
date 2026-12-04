@@ -1,7 +1,8 @@
+import logging
+import socket
 import threading
 import time
 from datetime import datetime, timezone
-import logging
 
 logging.getLogger("scapy").setLevel(logging.ERROR)
 logging.getLogger("scapy.loading").setLevel(logging.ERROR)
@@ -9,22 +10,21 @@ logging.getLogger("scapy.runtime").setLevel(logging.ERROR)
 
 from scapy.all import sniff
 
-from database.connection import db
+from capture.flow_builder import FlowBuilder
+from database.connection import SessionLocal
+from detection.engine import (
+    extract_features,
+    extract_features_raw,
+    get_severity,
+    is_benign,
+    predict,
+)
 from models import (
-    Alert,
-    AttackType,
     MonitoringSession,
     TrafficFlow,
     get_or_create_settings,
 )
-from detection.engine import (
-    extract_features,
-    extract_features_raw,
-    predict,
-    get_severity,
-    is_benign,
-)
-from capture.flow_builder import FlowBuilder
+from security.pipeline import process_raw_event
 
 _running = False
 _capture_thread = None
@@ -33,121 +33,136 @@ _current_session_id = None
 _current_interface = None
 _live_packet_count = 0
 _last_error = None
+LOCAL_HOST = socket.gethostname() or "localhost"
 
-def _get_or_create_attack_type(prediction, severity):
-    attack_type = AttackType.query.filter_by(name=prediction).first()
-    if attack_type:
-        return attack_type
 
-    attack_type = AttackType(
-        name=prediction,
-        description=f"Detected by CyberPulse AI-NIDS Engine: {prediction}",
-        severity=severity,
-    )
-    db.session.add(attack_type)
-    db.session.flush()
-    return attack_type
-
-def _save_flow(app, session_id, flow):
+def _save_flow(session_id: int, flow: dict):
+    db = SessionLocal()
     try:
-        with app.app_context():
-            session = db.session.get(MonitoringSession, session_id)
-            if session is None:
-                return
+        session = db.get(MonitoringSession, session_id)
+        if session is None:
+            return
 
-            src_ip = flow["source_ip"]
-            dst_ip = flow["destination_ip"]
-            fwd_lens = flow.get("fwd_lengths", [])
-            bwd_lens = flow.get("bwd_lengths", [])
-            fwd_pkts = len(fwd_lens)
-            bwd_pkts = len(bwd_lens)
-            fwd_bytes = sum(fwd_lens)
-            bwd_bytes = sum(bwd_lens)
+        src_ip = flow["source_ip"]
+        dst_ip = flow["destination_ip"]
+        fwd_lens = flow.get("fwd_lengths", [])
+        bwd_lens = flow.get("bwd_lengths", [])
+        fwd_pkts = len(fwd_lens)
+        bwd_pkts = len(bwd_lens)
+        fwd_bytes = sum(fwd_lens)
+        bwd_bytes = sum(bwd_lens)
 
-            packet_count = fwd_pkts + bwd_pkts
-            byte_count = fwd_bytes + bwd_bytes
-            duration = max(flow["last_seen"] - flow["first_seen"], 0.0)
+        packet_count = fwd_pkts + bwd_pkts
+        byte_count = fwd_bytes + bwd_bytes
+        duration = max(flow["last_seen"] - flow["first_seen"], 0.0)
 
-            settings = get_or_create_settings()
-            threshold = settings.confidence_threshold if settings else 0.80
+        settings = get_or_create_settings(db)
+        threshold = settings.confidence_threshold if settings else 0.80
 
-            feat_raw = extract_features_raw(flow)
-            features_df = extract_features(flow)
-            prediction, confidence = predict(features_df)
-            severity = get_severity(prediction)
+        feat_raw = extract_features_raw(flow)
+        features_df = extract_features(flow)
+        prediction, confidence = predict(features_df)
+        severity = get_severity(prediction)
 
-            is_normal = is_benign(prediction)
-            is_threat = (not is_normal) and (confidence >= threshold)
+        is_normal = is_benign(prediction)
+        is_threat = (not is_normal) and (confidence >= threshold)
 
-            if not is_threat:
-                prediction = "Benign"
-                severity = "None"
+        if not is_threat:
+            prediction = "Benign"
+            severity = "None"
 
-            flags = flow.get("flags", {})
+        flags = flow.get("flags", {})
+        pkt_rate = packet_count / max(duration, 0.000001)
+        byte_rate = byte_count / max(duration, 0.000001)
 
-            traffic = TrafficFlow(
-                monitoring_session_id=session_id,
-                source_ip=src_ip,
-                destination_ip=dst_ip,
-                source_port=flow["source_port"],
-                destination_port=flow["destination_port"],
-                protocol=flow["protocol"],
-                duration=duration,
-                packet_count=packet_count,
-                byte_count=byte_count,
-                source_bytes=fwd_bytes,
-                destination_bytes=bwd_bytes,
-                fwd_packets=fwd_pkts,
-                bwd_packets=bwd_pkts,
-                fwd_bytes=fwd_bytes,
-                bwd_bytes=bwd_bytes,
-                syn_count=flags.get("syn", 0),
-                ack_count=flags.get("ack", 0),
-                fin_count=flags.get("fin", 0),
-                rst_count=flags.get("rst", 0),
-                psh_count=flags.get("psh", 0),
-                packet_rate=packet_count / max(duration, 0.000001),
-                byte_rate=byte_count / max(duration, 0.000001),
-                prediction=prediction,
-                confidence=confidence,
-                features_json=feat_raw,
-            )
+        traffic = TrafficFlow(
+            monitoring_session_id=session_id,
+            source_ip=src_ip,
+            destination_ip=dst_ip,
+            source_port=flow["source_port"],
+            destination_port=flow["destination_port"],
+            protocol=flow["protocol"],
+            duration=duration,
+            packet_count=packet_count,
+            byte_count=byte_count,
+            source_bytes=fwd_bytes,
+            destination_bytes=bwd_bytes,
+            fwd_packets=fwd_pkts,
+            bwd_packets=bwd_pkts,
+            fwd_bytes=fwd_bytes,
+            bwd_bytes=bwd_bytes,
+            syn_count=flags.get("syn", 0),
+            ack_count=flags.get("ack", 0),
+            fin_count=flags.get("fin", 0),
+            rst_count=flags.get("rst", 0),
+            psh_count=flags.get("psh", 0),
+            packet_rate=pkt_rate,
+            byte_rate=byte_rate,
+            prediction=prediction,
+            confidence=confidence,
+            mode="live",
+            data_label="Live / collected",
+            features_json=feat_raw,
+        )
 
-            db.session.add(traffic)
-            db.session.flush()
+        db.add(traffic)
+        db.flush()
 
-            session.flows_analyzed = (session.flows_analyzed or 0) + 1
-            session.packets_captured = (session.packets_captured or 0) + packet_count
+        session.flows_analyzed = (session.flows_analyzed or 0) + 1
+        session.packets_captured = (session.packets_captured or 0) + packet_count
 
-            if is_threat:
-                attack_type = _get_or_create_attack_type(prediction, severity)
-                alert = Alert(
-                    traffic_flow_id=traffic.id,
-                    attack_type_id=attack_type.id,
-                    source_ip=traffic.source_ip,
-                    destination_ip=traffic.destination_ip,
-                    severity=severity,
-                    confidence=confidence,
-                    description=(
-                        f"{prediction} detected by AI classifier from {traffic.source_ip} to {traffic.destination_ip}."
-                    ),
-                    status="Unresolved",
-                    timestamp=datetime.now(timezone.utc),
-                )
-                db.session.add(alert)
-                session.attacks_detected = (session.attacks_detected or 0) + 1
+        # Feed into unified CyberPulse AI pipeline
+        raw_net_event = {
+            "external_event_id": f"FLOW-{traffic.id}",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "host": LOCAL_HOST,
+            "source": "Network Flow (Scapy)",
+            "event_type": f"Network Flow ({prediction})" if is_threat else "Network Flow (Benign)",
+            "category": prediction if is_threat else "Normal Network Traffic",
+            "severity": severity if is_threat else "Low",
+            "source_ip": src_ip,
+            "destination_ip": dst_ip,
+            "source_port": flow["source_port"],
+            "destination_port": flow["destination_port"],
+            "protocol": flow["protocol"],
+            "packet_rate": pkt_rate,
+            "byte_rate": byte_rate,
+            "duration": duration,
+            "syn_count": flags.get("syn", 0),
+            "ack_count": flags.get("ack", 0),
+            "details": f"{flow['protocol']} flow {src_ip}:{flow['source_port']} -> {dst_ip}:{flow['destination_port']} ({packet_count} pkts, {byte_count} bytes)",
+        }
+        _, incident = process_raw_event(
+            db,
+            raw_net_event,
+            mode="live",
+            traffic_flow_id=traffic.id,
+            onnx_prediction=prediction,
+            onnx_confidence=confidence,
+        )
+        session.events_collected = (session.events_collected or 0) + 1
+        if incident or is_threat:
+            session.attacks_detected = (session.attacks_detected or 0) + 1
+            if incident:
+                session.incidents_created = (session.incidents_created or 0) + 1
 
-            db.session.commit()
+        db.commit()
     except Exception as exc:
-        db.session.rollback()
-        app.logger.warning("Error saving flow to database: %s", exc)
+        db.rollback()
+        print(f"[NIDS Capture] Error saving flow: {exc}")
+    finally:
+        db.close()
 
-def _capture_worker(app, interface, session_id):
+
+def _capture_worker(interface: str | None, session_id: int):
     global _running, _last_error
 
-    with app.app_context():
-        settings = get_or_create_settings()
+    db = SessionLocal()
+    try:
+        settings = get_or_create_settings(db)
         timeout = settings.flow_idle_timeout if settings else 5
+    finally:
+        db.close()
 
     flow_builder = FlowBuilder(idle_timeout=timeout)
 
@@ -162,7 +177,7 @@ def _capture_worker(app, interface, session_id):
             for flow in completed_flows:
                 if _stop_event.is_set():
                     break
-                _save_flow(app, session_id, flow)
+                _save_flow(session_id, flow)
 
         real_iface = None
         if interface:
@@ -185,35 +200,38 @@ def _capture_worker(app, interface, session_id):
                 )
             except Exception as sniff_err:
                 _last_error = str(sniff_err)
-                app.logger.warning("Scapy live sniff warning: %s", sniff_err)
                 time.sleep(0.5)
 
         remaining_flows = flow_builder.flush_all()
         for flow in remaining_flows:
-            _save_flow(app, session_id, flow)
+            _save_flow(session_id, flow)
 
-        with app.app_context():
-            session = db.session.get(MonitoringSession, session_id)
+        db = SessionLocal()
+        try:
+            session = db.get(MonitoringSession, session_id)
             if session:
                 session.status = "Stopped"
                 session.end_time = datetime.now(timezone.utc)
-                db.session.commit()
+                db.commit()
+        finally:
+            db.close()
 
     except Exception as exc:
         _last_error = str(exc)
-        with app.app_context():
-            session = db.session.get(MonitoringSession, session_id)
+        db = SessionLocal()
+        try:
+            session = db.get(MonitoringSession, session_id)
             if session:
                 session.status = "Error"
                 session.end_time = datetime.now(timezone.utc)
-                db.session.commit()
-
-        app.logger.exception("Packet capture worker encountered exception: %s", exc)
-
+                db.commit()
+        finally:
+            db.close()
     finally:
         _running = False
 
-def start_capture(app, interface, session_id):
+
+def start_capture(interface: str | None, session_id: int):
     global _running, _capture_thread, _stop_event, _current_session_id, _current_interface, _live_packet_count, _last_error
 
     if _running or (_capture_thread and _capture_thread.is_alive()):
@@ -228,17 +246,18 @@ def start_capture(app, interface, session_id):
 
     _capture_thread = threading.Thread(
         target=_capture_worker,
-        args=(app, interface, session_id),
+        args=(interface, session_id),
         daemon=True,
     )
     _capture_thread.start()
 
+
 def stop_capture():
     global _running, _stop_event
-
     _stop_event.set()
     _running = False
     return True
+
 
 def reset_capture_state():
     global _running, _capture_thread, _stop_event, _current_session_id, _current_interface, _live_packet_count, _last_error
@@ -251,6 +270,7 @@ def reset_capture_state():
     _current_interface = None
     _live_packet_count = 0
     _last_error = None
+
 
 def get_capture_status():
     return {

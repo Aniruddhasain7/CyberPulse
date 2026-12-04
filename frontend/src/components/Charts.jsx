@@ -131,7 +131,7 @@ export function TrafficChart({ isLive = true, flows = [] }) {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold text-white tracking-wide">
-                REAL-TIME NETWORK TRAFFIC
+                Live Network Activity
               </h3>
               {isLive ? (
                 <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">
@@ -396,10 +396,10 @@ export function AttackChart({ data = [], onFilterAttack }) {
             </div>
             <div>
               <h3 className="text-sm font-bold text-white tracking-wide">
-                ATTACK DISTRIBUTION
+                Threat Breakdown
               </h3>
               <p className="text-[11px] text-slate-400">
-                {total > 0 ? 'Actual database detection results' : 'Attack type breakdown'}
+                {total > 0 ? 'Types of threats spotted' : 'Summary by threat category'}
               </p>
             </div>
           </div>
@@ -412,8 +412,8 @@ export function AttackChart({ data = [], onFilterAttack }) {
         {total === 0 ? (
           <div className="py-10 text-center text-slate-500 space-y-2">
             <ShieldCheck className="w-8 h-8 mx-auto text-emerald-400/60" />
-            <p className="text-xs font-bold text-emerald-400">No Intrusions Detected</p>
-            <p className="text-[10px] text-slate-500 font-sans">All analyzed network traffic flows are benign.</p>
+            <p className="text-xs font-bold text-emerald-400">No Threats Found</p>
+            <p className="text-[10px] text-slate-500 font-sans">All network activity looks safe so far.</p>
           </div>
         ) : (
           <>
@@ -462,7 +462,7 @@ export function AttackChart({ data = [], onFilterAttack }) {
       <div className="mt-5 pt-3.5 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
         <span className="flex items-center gap-1 text-emerald-400 font-semibold">
           <Cpu className="w-3 h-3" />
-          ONNX Engine: Active
+          AI Threat Engine: Active
         </span>
       </div>
     </div>

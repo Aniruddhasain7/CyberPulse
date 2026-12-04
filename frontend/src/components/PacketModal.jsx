@@ -75,7 +75,7 @@ export default function PacketModal({ flow, onClose }) {
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-base font-bold text-white tracking-wide font-orbitron truncate">
-                  FLOW INSPECTION: #{current.id || 'LIVE'}
+                  Connection Details #{current.id || 'LIVE'}
                 </h3>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
@@ -108,7 +108,7 @@ export default function PacketModal({ flow, onClose }) {
           <div className="p-4 rounded-xl bg-[#030508] border border-cyan-500/25 space-y-3">
             <span className="text-[10px] uppercase font-bold text-cyan-400 tracking-wider flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5" />
-              1. 5-Tuple Connection
+              1. Source & Destination
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 pt-1">
               <div className="col-span-2">
@@ -328,7 +328,7 @@ export default function PacketModal({ flow, onClose }) {
 
         <div className="p-4 bg-[#050810] border-t border-cyan-500/20 flex items-center justify-between">
           <span className="text-[11px] text-slate-500 font-sans">
-            AI-NIDS Inspection • IDS Only (Non-blocking observation)
+            CyberPulse Connection Inspector
           </span>
           <button
             onClick={onClose}
