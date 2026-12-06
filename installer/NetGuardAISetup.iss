@@ -1,20 +1,20 @@
-; Inno Setup Script for CyberPulse AI Standalone Windows Installer
-#define MyAppName "CyberPulse AI"
+; Inno Setup Script for NetGuard AI Standalone Windows Installer
+#define MyAppName "NetGuard AI"
 #define MyAppVersion "2.0.0"
-#define MyAppPublisher "CyberPulse Security"
-#define MyAppExeName "CyberPulse.exe"
+#define MyAppPublisher "NetGuard AI Security"
+#define MyAppExeName "NetGuardAI.exe"
 
 [Setup]
 AppId={{8D4F5B21-7C39-4E8A-9B11-4F7C1E90A201}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={localappdata}\Programs\CyberPulse
+DefaultDirName={localappdata}\Programs\NetGuardAI
 DefaultGroupName={#MyAppName}
 PrivilegesRequired=lowest
 OutputDir=output
-OutputBaseFilename=CyberPulse-Setup-{#MyAppVersion}
-SetupIconFile=cyberpulse.ico
+OutputBaseFilename=NetGuardAI-Setup-{#MyAppVersion}
+SetupIconFile=netguard_ai.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma
 SolidCompression=yes
@@ -27,8 +27,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\dist\CyberPulse\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "cyberpulse.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\NetGuardAI\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "netguard_ai.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"

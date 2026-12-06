@@ -9,7 +9,6 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from detection.ml_engine import get_cyberpulse_ml_status
 from models import (
     Alert,
     AuditLog,
@@ -158,7 +157,6 @@ def get_risk_policy():
             {"range": f"{low}-{high}", "min": low, "max": high, "handling": label}
             for low, high, label in RISK_BANDS
         ],
-        "ml_evaluation": get_cyberpulse_ml_status().get("evaluation", {}),
     }
 
 
@@ -294,7 +292,7 @@ def get_report_summary(mode: str | None = None, db: Session = Depends(get_db)):
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "platform": "CyberPulse AI",
+        "platform": "NetGuard AI",
         "incidents_count": len(incidents),
         "contained_count": sum(1 for i in incidents if i["status"] == "Contained"),
         "escalated_count": sum(1 for i in incidents if i["status"] == "Escalated"),
@@ -304,7 +302,6 @@ def get_report_summary(mode: str | None = None, db: Session = Depends(get_db)):
         "remediations": remediations,
         "verifications": verifications,
         "audit_logs": audit_logs,
-        "ml_evaluation": get_cyberpulse_ml_status().get("evaluation", {}),
     }
 
 
@@ -320,7 +317,7 @@ def export_report(
         return Response(
             content=json.dumps(summary, indent=2),
             media_type="application/json",
-            headers={"Content-Disposition": 'attachment; filename="cyberpulse_report.json"'},
+            headers={"Content-Disposition": 'attachment; filename="netguard_ai_report.json"'},
         )
 
     if format == "csv":
@@ -341,7 +338,7 @@ def export_report(
         return Response(
             content=buf.getvalue(),
             media_type="text/csv",
-            headers={"Content-Disposition": 'attachment; filename="cyberpulse_report.csv"'},
+            headers={"Content-Disposition": 'attachment; filename="netguard_ai_report.csv"'},
         )
 
     # HTML standalone printable report
@@ -363,12 +360,12 @@ def export_report(
         )
 
     doc = f"""<!doctype html>
-<html><head><meta charset="utf-8"><title>CyberPulse AI Report</title>
+<html><head><meta charset="utf-8"><title>NetGuard AI Report</title>
 <style>body{{font-family:Segoe UI,Arial,sans-serif;margin:32px;color:#111}}h1,h2{{color:#0f172a}}
 table{{border-collapse:collapse;width:100%;margin:16px 0}}th,td{{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:13px}}
 th{{background:#f1f5f9}}</style></head>
 <body>
-<h1>CyberPulse AI — Incident &amp; Verification Report</h1>
+<h1>NetGuard AI — Incident &amp; Verification Report</h1>
 <p>Generated: {html.escape(summary['generated_at'])} | Incidents: {summary['incidents_count']} | Contained: {summary['contained_count']} | Escalated: {summary['escalated_count']}</p>
 <h2>Correlated Incidents</h2>
 <table><thead><tr><th>ID</th><th>Title</th><th>Data Label</th><th>Status</th><th>Risk Score</th><th>Source IP</th><th>Recommended Action</th></tr></thead>
@@ -380,5 +377,5 @@ th{{background:#f1f5f9}}</style></head>
     return Response(
         content=doc,
         media_type="text/html",
-        headers={"Content-Disposition": 'attachment; filename="cyberpulse_report.html"'},
+        headers={"Content-Disposition": 'attachment; filename="netguard_ai_report.html"'},
     )

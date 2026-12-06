@@ -127,8 +127,8 @@ def recommend_response(
     else:
         target_ip = source_ip or destination_ip
 
-    if risk_score >= 60 and has_network_target and target_ip and ml_confidence >= 0.55:
-        if "brute" in cat_lower or "auth" in cat_lower:
+    if risk_score >= 60 and has_network_target and target_ip and ml_confidence >= 0.50:
+        if "brute" in cat_lower or "auth" in cat_lower or "patator" in cat_lower:
             direction = "in"
             action_type = "firewall_block"
             impact = "Low-Moderate: Temporarily blocks inbound authentication attempts from source IP; reversible via rollback."
@@ -136,7 +136,7 @@ def recommend_response(
                 f"Risk score {risk_score}/100 with repeated authentication failures from {target_ip} "
                 f"and ML confidence {round(ml_confidence*100)}%. Temporary inbound firewall restriction recommended pending approval."
             )
-        elif "c2" in cat_lower or "network" in cat_lower or "ddos" in cat_lower or "dos" in cat_lower or "bot" in cat_lower or "scan" in cat_lower:
+        elif any(k in cat_lower for k in ("c2", "network", "ddos", "dos", "bot", "scan", "infiltration", "web attack", "xss")):
             direction = "out" if destination_ip == target_ip else "in"
             action_type = "firewall_block"
             impact = "Moderate: Blocks traffic to/from the flagged remote endpoint using a uniquely named Windows Defender Firewall rule; fully reversible."

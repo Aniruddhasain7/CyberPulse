@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { FileBarChart, Download, History } from "lucide-react";
-import ModeLabelBadge from "../components/ModeLabelBadge";
-import SeverityBadge from "../components/SeverityBadge";
+import SeverityBadge, { ModeLabelBadge } from "../components/SeverityBadge";
 import { getReportExportUrl } from "../services/api";
 
 export default function Reports({

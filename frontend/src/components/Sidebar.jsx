@@ -52,12 +52,12 @@ export default function Sidebar({
             <div className="flex items-center gap-2.5 select-none">
               <img
                 src="/logo.png"
-                alt="CyberPulse Logo"
+                alt="NetGuard AI Logo"
                 className="w-9 h-9 rounded-lg object-cover border border-cyan-400/50"
               />
               <div className="flex flex-col">
                 <span className="font-black tracking-wider text-transparent bg-clip-text bg-linear-to-r from-cyan-400 via-sky-300 to-blue-500 text-sm font-orbitron leading-none">
-                  CYBERPULSE
+                  NETGUARD AI
                 </span>
                 <span className="text-slate-400 text-[10px] font-medium mt-1">
                   Smart PC Security Assistant

@@ -44,7 +44,7 @@ def get_db():
 
 
 def _migrate_existing_columns():
-    """Safely add any newly introduced columns to legacy cyberpulse.db tables."""
+    """Safely add any newly introduced columns to legacy netguard_ai.db tables."""
     inspector = inspect(engine)
     existing_tables = set(inspector.get_table_names())
 
@@ -57,6 +57,9 @@ def _migrate_existing_columns():
         "traffic_flows": [
             ("mode", "VARCHAR(20) NOT NULL DEFAULT 'live'"),
             ("data_label", "VARCHAR(30) NOT NULL DEFAULT 'Live / collected'"),
+            ("urg_count", "INTEGER DEFAULT 0"),
+            ("cwe_count", "INTEGER DEFAULT 0"),
+            ("ece_count", "INTEGER DEFAULT 0"),
         ],
         "alerts": [
             ("incident_id", "INTEGER"),
@@ -74,7 +77,11 @@ def _migrate_existing_columns():
             ("correlation_window_sec", "INTEGER NOT NULL DEFAULT 300"),
             ("auto_recommend_remediation", "BOOLEAN NOT NULL DEFAULT 1"),
             ("verification_threshold_pct", "FLOAT NOT NULL DEFAULT 60.0"),
-            ("safe_test_targets_json", "TEXT"),
+            ("popup_notifications_enabled", "BOOLEAN NOT NULL DEFAULT 1"),
+            ("desktop_notifications_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("notification_min_risk_score", "INTEGER NOT NULL DEFAULT 0"),
+            ("popup_auto_dismiss_sec", "INTEGER NOT NULL DEFAULT 8"),
+            ("sound_alerts_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
         ],
     }
 

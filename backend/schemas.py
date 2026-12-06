@@ -20,6 +20,11 @@ class SettingsUpdateRequest(BaseModel):
     correlationWindowSec: Optional[int] = Field(default=None, ge=10, le=3600)
     autoRecommendRemediation: Optional[bool] = None
     verificationThresholdPct: Optional[float] = Field(default=None, ge=10.0, le=100.0)
+    popupNotificationsEnabled: Optional[bool] = None
+    desktopNotificationsEnabled: Optional[bool] = None
+    notificationMinRiskScore: Optional[int] = Field(default=None, ge=0, le=100)
+    popupAutoDismissSec: Optional[int] = Field(default=None, ge=0, le=60)
+    soundAlertsEnabled: Optional[bool] = None
 
 
 class IncidentStatusUpdateRequest(BaseModel):

@@ -103,7 +103,7 @@
   box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.9), 0 0 20px rgba(0, 240, 255, 0.15);
 }
 
-@keyframes cyber-pulse-glow {
+@keyframes netguard-pulse-glow {
   0%, 100% {
     transform: scale(1);
     opacity: 1;
@@ -116,8 +116,8 @@
   }
 }
 
-.cyber-pulse-dot {
-  animation: cyber-pulse-glow 2s infinite ease-in-out;
+.netguard-pulse-dot {
+  animation: netguard-pulse-glow 2s infinite ease-in-out;
 }
 
 ::-webkit-scrollbar {

@@ -54,7 +54,7 @@ def collect_windows_event_logs(
 ) -> dict[str, Any]:
     """
     Stage 1: Collect authorized Windows Event Log records from the local Windows computer
-    and feed new records into the unified CyberPulse pipeline (mode='live').
+    and feed new records into the unified NetGuard AI pipeline (mode='live').
     Gracefully handles non-admin access restrictions on the Security log.
     """
     if os.name != "nt" or not HAS_WIN32EVTLOG:
@@ -122,7 +122,6 @@ def collect_windows_event_logs(
                     "source_ip": src_ip,
                     "protocol": "WINLOG",
                     "details": f"[{ch} EventID={ev_id}] {rec.SourceName}: " + (" | ".join(strings[:4])[:240] if strings else "Recorded Windows event"),
-                    "failed_attempts": 5 if ev_id == 4625 else 0,
                     "record_number": int(rec.RecordNumber),
                     "provider": str(rec.SourceName),
                 }
@@ -196,7 +195,6 @@ def collect_local_process_snapshot(db: Session, limit: int = 8) -> dict[str, Any
                 "process_name": pname,
                 "protocol": "HOST",
                 "details": f"Observed active local process '{pname}' (PID {pid})",
-                "process_suspicion_score": 0.08,
             }
             ev_row, _ = process_raw_event(db, raw_ev, mode="live")
             collected.append(ev_row.to_dict())

@@ -3,7 +3,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from detection.ml_engine import get_cyberpulse_ml_status
+from detection.ml_engine import get_netguard_ml_status
 from models import (
     Alert,
     AttackType,
@@ -90,10 +90,11 @@ def get_statistics(db: Session = Depends(get_db)):
 
 @router.get("/api/model")
 def get_model_info():
-    ml_info = get_cyberpulse_ml_status()
+    ml_info = get_netguard_ml_status()
     loaded = bool(ml_info.get("random_forest_loaded") and ml_info.get("isolation_forest_loaded"))
     return {
         "loaded": loaded,
+        "dataset": ml_info.get("dataset", "CIC-IDS2017"),
         "model": "Isolation Forest + Random Forest + TreeSHAP",
         "runtime": "Scikit-learn",
         "input_features": len(ml_info.get("features", [])),
@@ -138,12 +139,22 @@ def update_settings(payload: SettingsUpdateRequest, db: Session = Depends(get_db
         settings.auto_recommend_remediation = bool(payload.autoRecommendRemediation)
     if payload.verificationThresholdPct is not None:
         settings.verification_threshold_pct = float(payload.verificationThresholdPct)
+    if payload.popupNotificationsEnabled is not None:
+        settings.popup_notifications_enabled = bool(payload.popupNotificationsEnabled)
+    if payload.desktopNotificationsEnabled is not None:
+        settings.desktop_notifications_enabled = bool(payload.desktopNotificationsEnabled)
+    if payload.notificationMinRiskScore is not None:
+        settings.notification_min_risk_score = max(0, min(100, int(payload.notificationMinRiskScore)))
+    if payload.popupAutoDismissSec is not None:
+        settings.popup_auto_dismiss_sec = max(0, min(60, int(payload.popupAutoDismissSec)))
+    if payload.soundAlertsEnabled is not None:
+        settings.sound_alerts_enabled = bool(payload.soundAlertsEnabled)
 
     db.commit()
     db.refresh(settings)
 
     return {
-        "message": "CyberPulse configuration saved.",
+        "message": "NetGuard AI configuration saved.",
         "settings": settings.to_dict(),
     }
 
@@ -164,10 +175,15 @@ def reset_settings(db: Session = Depends(get_db)):
     settings.correlation_window_sec = 300
     settings.auto_recommend_remediation = True
     settings.verification_threshold_pct = 60.0
+    settings.popup_notifications_enabled = True
+    settings.desktop_notifications_enabled = False
+    settings.notification_min_risk_score = 0
+    settings.popup_auto_dismiss_sec = 8
+    settings.sound_alerts_enabled = False
     db.commit()
     db.refresh(settings)
 
     return {
-        "message": "CyberPulse configuration reset to defaults.",
+        "message": "NetGuard AI configuration reset to defaults.",
         "settings": settings.to_dict(),
     }

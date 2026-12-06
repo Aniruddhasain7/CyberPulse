@@ -13,7 +13,7 @@ from config import Config
 
 def _setup_logging():
     Config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    log_path = Config.DATA_DIR / "cyberpulse.log"
+    log_path = Config.DATA_DIR / "netguard_ai.log"
     if sys.stdout is None or sys.stderr is None:
         log_file = open(log_path, "a", encoding="utf-8", buffering=1)
         if sys.stdout is None:
@@ -54,15 +54,15 @@ def _run_desktop_window(url: str, server: uvicorn.Server, stop_flag: threading.E
     import tkinter as tk
 
     root = tk.Tk()
-    root.title("CyberPulse AI")
+    root.title("NetGuard AI")
     root.geometry("440x240")
     root.resizable(False, False)
     root.configure(bg="#050810")
 
     # Set window icon if available
     ico_candidates = [
-        Config.BUNDLE_DIR / "cyberpulse.ico",
-        Config.BASE_DIR.parent / "installer" / "cyberpulse.ico",
+        Config.BUNDLE_DIR / "netguard_ai.ico",
+        Config.BASE_DIR.parent / "installer" / "netguard_ai.ico",
     ]
     for ico in ico_candidates:
         if ico.exists():
@@ -74,7 +74,7 @@ def _run_desktop_window(url: str, server: uvicorn.Server, stop_flag: threading.E
 
     title_lbl = tk.Label(
         root,
-        text="CYBERPULSE AI",
+        text="NETGUARD AI",
         font=("Segoe UI", 15, "bold"),
         fg="#22d3ee",
         bg="#050810",
@@ -170,7 +170,7 @@ def _run_desktop_window(url: str, server: uvicorn.Server, stop_flag: threading.E
 
 
 def main():
-    parser = argparse.ArgumentParser(description="CyberPulse AI Standalone Launcher")
+    parser = argparse.ArgumentParser(description="NetGuard AI Standalone Launcher")
     parser.add_argument("--headless", action="store_true", help="Run without desktop control window")
     parser.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
     args = parser.parse_args()
@@ -179,13 +179,13 @@ def main():
 
     # Single-instance guard: if already running, open dashboard and exit cleanly
     if _is_already_running(url):
-        print(f"[CyberPulse AI] Already running at {url}. Opening dashboard...")
+        print(f"[NetGuard AI] Already running at {url}. Opening dashboard...")
         if not args.no_browser:
             webbrowser.open(url)
         return
 
-    print(f"[CyberPulse AI] Starting standalone server at {url}")
-    print(f"[CyberPulse AI] Local SQLite DB: {Config.DB_PATH}")
+    print(f"[NetGuard AI] Starting standalone server at {url}")
+    print(f"[NetGuard AI] Local SQLite DB: {Config.DB_PATH}")
 
     stop_flag = threading.Event()
     if not args.no_browser:

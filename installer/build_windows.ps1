@@ -6,24 +6,24 @@ Push-Location (Join-Path $Root "frontend")
 npm run build
 Pop-Location
 
-Write-Host "2. Ensuring CyberPulse ML models are trained and evaluated..."
+Write-Host "2. Verifying NetGuard AI ML models and evaluation report..."
 Push-Location (Join-Path $Root "backend")
-python -c "from config import Config; from ml.train_models import train_and_evaluate; train_and_evaluate(Config.CYBERPULSE_MODELS_DIR)"
+python -c "from detection.ml_engine import ensure_netguard_models; ensure_netguard_models()"
 Pop-Location
 
 Write-Host "3. Packaging standalone executable with PyInstaller..."
 if (Get-Command pyinstaller -ErrorAction SilentlyContinue) {
     Push-Location $Root
-    pyinstaller --noconfirm (Join-Path $Root "installer\CyberPulse.spec")
+    pyinstaller --noconfirm (Join-Path $Root "installer\NetGuardAI.spec")
     Pop-Location
 } else {
-    Write-Warning "PyInstaller not installed. Install via 'pip install pyinstaller' to build CyberPulse.exe."
+    Write-Warning "PyInstaller not installed. Install via 'pip install pyinstaller' to build NetGuardAI.exe."
 }
 
 $Iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 if (Test-Path $Iscc) {
     Write-Host "4. Building Windows installer via Inno Setup..."
-    & $Iscc (Join-Path $Root "installer\CyberPulseSetup.iss")
+    & $Iscc (Join-Path $Root "installer\NetGuardAISetup.iss")
 } else {
     Write-Warning "Inno Setup 6 ISCC.exe not found; skipping .exe installer compilation."
 }

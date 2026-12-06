@@ -371,6 +371,10 @@ const PALETTE = [
   { color: '#22c55e', glow: '#22c55e', text: 'text-emerald-400' },
   { color: '#f97316', glow: '#f97316', text: 'text-orange-400' },
   { color: '#3b82f6', glow: '#3b82f6', text: 'text-blue-400' },
+  { color: '#ec4899', glow: '#ec4899', text: 'text-pink-400' },
+  { color: '#14b8a6', glow: '#14b8a6', text: 'text-teal-400' },
+  { color: '#8b5cf6', glow: '#8b5cf6', text: 'text-violet-400' },
+  { color: '#ef4444', glow: '#ef4444', text: 'text-red-400' },
 ];
 
 export function AttackChart({ data = [], onFilterAttack }) {

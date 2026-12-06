@@ -12,7 +12,7 @@ import {
   ShieldAlert,
   Search,
 } from 'lucide-react';
-import { fetchFlowDetail } from '../services/api';
+import { fetchFlowDetail, formatFeatureName } from '../services/api';
 
 export default function PacketModal({ flow, onClose }) {
   const [detailedFlow, setDetailedFlow] = useState(flow);
@@ -56,6 +56,9 @@ export default function PacketModal({ flow, onClose }) {
     fin: current.fin_count || 0,
     rst: current.rst_count || 0,
     psh: current.psh_count || 0,
+    urg: current.urg_count || 0,
+    cwe: current.cwe_count || 0,
+    ece: current.ece_count || 0,
   };
 
   return (
@@ -194,13 +197,16 @@ export default function PacketModal({ flow, onClose }) {
               <Terminal className="w-3.5 h-3.5" />
               3. TCP Control Flags
             </span>
-            <div className="grid grid-cols-5 gap-2.5 pt-1">
+            <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 pt-1">
               {[
                 { name: 'SYN', count: tcpFlags.syn },
                 { name: 'ACK', count: tcpFlags.ack },
                 { name: 'FIN', count: tcpFlags.fin },
                 { name: 'RST', count: tcpFlags.rst },
                 { name: 'PSH', count: tcpFlags.psh },
+                { name: 'URG', count: tcpFlags.urg || 0 },
+                { name: 'CWE', count: tcpFlags.cwe || 0 },
+                { name: 'ECE', count: tcpFlags.ece || 0 },
               ].map((flag) => (
                 <div
                   key={flag.name}
@@ -236,7 +242,7 @@ export default function PacketModal({ flow, onClose }) {
               <div className="p-3 rounded-lg bg-[#070b14] border border-slate-800">
                 <span className="text-[10px] text-slate-500 block">AI CONFIDENCE SCORE</span>
                 <span className="text-white font-bold text-sm block mt-1">
-                  {Math.round((current.confidence || 0.95) * 1000) / 10}%
+                  {Math.round((current.confidence ?? 0.95) * 1000) / 10}%
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-[#070b14] border border-slate-800">
@@ -302,7 +308,12 @@ export default function PacketModal({ flow, onClose }) {
                         {filteredFeatures.map(([featKey, featVal], idx) => (
                           <tr key={featKey} className="hover:bg-cyan-500/5">
                             <td className="py-1.5 px-3 text-slate-500 w-10">{idx + 1}</td>
-                            <td className="py-1.5 px-3 text-slate-300 font-medium">{featKey}</td>
+                            <td className="py-1.5 px-3 text-slate-300 font-medium">
+                              <div>{formatFeatureName(featKey)}</div>
+                              {formatFeatureName(featKey) !== featKey && (
+                                <div className="text-[10px] text-slate-500">{featKey}</div>
+                              )}
+                            </td>
                             <td className="py-1.5 px-3 text-right font-bold text-cyan-300">
                               {typeof featVal === 'number' ? (
                                 Number.isInteger(featVal) ? featVal : featVal.toFixed(4)
@@ -328,7 +339,7 @@ export default function PacketModal({ flow, onClose }) {
 
         <div className="p-4 bg-[#050810] border-t border-cyan-500/20 flex items-center justify-between">
           <span className="text-[11px] text-slate-500 font-sans">
-            CyberPulse Connection Inspector
+            NetGuard AI Connection Inspector
           </span>
           <button
             onClick={onClose}

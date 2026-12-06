@@ -80,7 +80,7 @@ export default function TrafficTable({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `cyberpulse_flows_${Date.now()}.csv`);
+    link.setAttribute('download', `netguard_ai_flows_${Date.now()}.csv`);
     link.click();
   };
 
@@ -241,7 +241,7 @@ export default function TrafficTable({
                       </td>
 
                       <td className="py-3 px-2.5 text-slate-300 font-mono whitespace-nowrap">
-                        {Math.round((flow.confidence || 0.95) * 100)}%
+                        {Math.round((flow.confidence ?? 0.95) * 100)}%
                       </td>
 
                       <td className="py-3 px-2.5 text-center whitespace-nowrap">
