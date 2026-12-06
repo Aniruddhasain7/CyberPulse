@@ -328,6 +328,44 @@ class TestCyberPulsePipeline(unittest.TestCase):
                 self.assertEqual(data["events"][0]["ml_prediction"], expected_pred)
                 self.assertGreaterEqual(len(data["incidents"]), 1)
 
+    def test_09_popup_notification_settings_persistence_and_reset(self):
+        with self.client as client:
+            res_get = client.get("/api/settings")
+            self.assertEqual(res_get.status_code, 200)
+            defaults = res_get.json()["settings"]
+            self.assertTrue(defaults["popupNotificationsEnabled"])
+            self.assertFalse(defaults["desktopNotificationsEnabled"])
+            self.assertEqual(defaults["notificationMinRiskScore"], 0)
+            self.assertEqual(defaults["popupAutoDismissSec"], 8)
+            self.assertFalse(defaults["soundAlertsEnabled"])
+
+            res_put = client.put("/api/settings", json={
+                "popupNotificationsEnabled": False,
+                "desktopNotificationsEnabled": True,
+                "notificationMinRiskScore": 60,
+                "popupAutoDismissSec": 15,
+                "soundAlertsEnabled": True,
+            })
+            self.assertEqual(res_put.status_code, 200)
+            updated = res_put.json()["settings"]
+            self.assertFalse(updated["popupNotificationsEnabled"])
+            self.assertTrue(updated["desktopNotificationsEnabled"])
+            self.assertEqual(updated["notificationMinRiskScore"], 60)
+            self.assertEqual(updated["popupAutoDismissSec"], 15)
+            self.assertTrue(updated["soundAlertsEnabled"])
+
+            res_invalid = client.put("/api/settings", json={"notificationMinRiskScore": 150})
+            self.assertEqual(res_invalid.status_code, 422)
+
+            res_reset = client.post("/api/settings/reset")
+            self.assertEqual(res_reset.status_code, 200)
+            reset_vals = res_reset.json()["settings"]
+            self.assertTrue(reset_vals["popupNotificationsEnabled"])
+            self.assertFalse(reset_vals["desktopNotificationsEnabled"])
+            self.assertEqual(reset_vals["notificationMinRiskScore"], 0)
+            self.assertEqual(reset_vals["popupAutoDismissSec"], 8)
+            self.assertFalse(reset_vals["soundAlertsEnabled"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

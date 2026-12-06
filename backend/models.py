@@ -525,6 +525,11 @@ class SystemSettings(Base):
     correlation_window_sec = Column(Integer, nullable=False, default=300)
     auto_recommend_remediation = Column(Boolean, nullable=False, default=True)
     verification_threshold_pct = Column(Float, nullable=False, default=60.0)
+    popup_notifications_enabled = Column(Boolean, nullable=False, default=True)
+    desktop_notifications_enabled = Column(Boolean, nullable=False, default=False)
+    notification_min_risk_score = Column(Integer, nullable=False, default=0)
+    popup_auto_dismiss_sec = Column(Integer, nullable=False, default=8)
+    sound_alerts_enabled = Column(Boolean, nullable=False, default=False)
 
     def to_dict(self):
         return {
@@ -540,6 +545,11 @@ class SystemSettings(Base):
             "correlationWindowSec": int(self.correlation_window_sec or 300),
             "autoRecommendRemediation": bool(self.auto_recommend_remediation),
             "verificationThresholdPct": float(self.verification_threshold_pct or 60.0),
+            "popupNotificationsEnabled": True if self.popup_notifications_enabled is None else bool(self.popup_notifications_enabled),
+            "desktopNotificationsEnabled": bool(self.desktop_notifications_enabled),
+            "notificationMinRiskScore": int(self.notification_min_risk_score or 0),
+            "popupAutoDismissSec": 8 if self.popup_auto_dismiss_sec is None else int(self.popup_auto_dismiss_sec),
+            "soundAlertsEnabled": bool(self.sound_alerts_enabled),
         }
 
 

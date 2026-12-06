@@ -24,10 +24,20 @@ export default function IncidentAnalysis({
   riskPolicy = null,
   modelInfo = null,
   onNavigateTab,
+  focusedIncidentId = null,
+  onClearFocusedIncident,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [modeFilter, setModeFilter] = useState("ALL");
   const [showModelMetrics, setShowModelMetrics] = useState(false);
+
+  useEffect(() => {
+    if (focusedIncidentId) {
+      setModeFilter("ALL");
+      setSelectedId(focusedIncidentId);
+      if (onClearFocusedIncident) onClearFocusedIncident();
+    }
+  }, [focusedIncidentId, onClearFocusedIncident]);
 
   const filtered = incidents.filter((inc) => {
     if (modeFilter === "ALL") return true;
@@ -35,10 +45,11 @@ export default function IncidentAnalysis({
   });
 
   useEffect(() => {
+    if (focusedIncidentId) return;
     if (filtered.length > 0 && !filtered.some((i) => i.id === selectedId)) {
       setSelectedId(filtered[0].id);
     }
-  }, [filtered, selectedId]);
+  }, [filtered, selectedId, focusedIncidentId]);
 
   const active = filtered.find((i) => i.id === selectedId) || filtered[0] || null;
   const factors = active?.risk_factors || {};

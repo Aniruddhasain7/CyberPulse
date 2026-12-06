@@ -124,9 +124,10 @@ CyberPulse/
 ├── frontend/
 │   └── src/
 │       ├── App.jsx
-│       ├── components/            # Charts, Navbar, PacketModal, SeverityBadge, Sidebar, TrafficTable
+│       ├── components/            # Charts, Navbar, PacketModal, SeverityBadge, Sidebar, ThreatPopupStack, TrafficTable
 │       ├── pages/                 # Dashboard, EventMonitoring, IncidentAnalysis, RemediationCentre, Reports, Settings
-│       └── services/api.js        # REST client & plain-English 70-feature label formatter
+│       ├── services/api.js        # REST client & plain-English 70-feature label formatter
+│       └── utils/notifications.js # Browser/Windows Notification API & Web Audio alert chime helpers
 └── installer/
     ├── build_windows.ps1          # Frontend build + PyInstaller + Inno Setup script
     ├── CyberPulse.spec
@@ -166,7 +167,8 @@ Switch between **two modes** in the top navigation bar or on **Overview**:
    - **Step 2: Apply Block** using **Safe Demo Test** or the real **Windows Firewall** (prompts Windows UAC automatically if not already Administrator), with **Undo Block** rollback
    - **Step 3: Verify It Worked** by clicking **Run Verification Check** to confirm **Threat Stopped!** vs **Still Active**
 5. **Reports**: Download **Printable Report (HTML)**, **Spreadsheet (CSV)**, or **Raw Data (JSON)** and review the audit log.
-6. **Settings (Gear Icon)**: Adjust **Default Mode**, **Device Importance**, **Minimum AI Confidence to Alert**, **Network Adapter** (`Automatic`, `Ethernet`, `Wi-Fi`, `Localhost 127.0.0.1`), and monitored activity sources.
+6. **Settings (Gear Icon)**: Adjust **Default Mode**, **Device Importance**, **Minimum AI Confidence to Alert**, **Network Adapter** (`Automatic`, `Ethernet`, `Wi-Fi`, `Localhost 127.0.0.1`), monitored activity sources, and **Popup & Desktop Notifications** (in-app floating threat popups, browser/Windows desktop notifications, alert sound chime, minimum risk score threshold, auto-dismiss timing, and **Send Test Popup**).
+7. **Real-Time Popup Notifications (Bell Menu & Floating Alerts)**: New or escalated threats automatically display stacked popup cards with risk score, severity, AI verdict, hover-to-pause auto-dismiss, and one-click **Inspect Threat** / **Block & Verify** shortcuts, plus quick **Popups On/Off** and **Test** controls in the top navigation bar's bell menu.
 
 ### Updating & Uninstalling
 - **Update**: Run a newer `CyberPulse-Setup-*.exe`; your local database persists in `%LOCALAPPDATA%\CyberPulse\cyberpulse.db`.

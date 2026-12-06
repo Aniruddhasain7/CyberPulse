@@ -3,12 +3,14 @@ import {
   Menu,
   RefreshCw,
   Bell,
+  BellOff,
   ShieldCheck,
   Cpu,
   ExternalLink,
   FlaskConical,
   Radio,
   Settings as SettingsIcon,
+  Sparkles,
 } from "lucide-react";
 import SeverityBadge from "./SeverityBadge";
 
@@ -21,9 +23,13 @@ export default function Navbar({
   isRefreshing = false,
   incidents = [],
   onNavigateTab,
+  onSelectIncident,
   operatingMode = "live",
   onSwitchMode,
   activeTab,
+  popupNotificationsEnabled = true,
+  onTogglePopups,
+  onTestPopup,
 }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
@@ -134,16 +140,16 @@ export default function Navbar({
         )}
 
         <div className="relative">
-          <button
+            <button
             onClick={(e) => {
               e.stopPropagation();
               setNotificationsOpen(!notificationsOpen);
             }}
             className="p-2 rounded-xl text-slate-400 hover:text-white border border-cyan-500/20 relative cursor-pointer"
             aria-label="Notifications"
-            title="Active threats needing attention"
+            title={popupNotificationsEnabled ? "Active threats & popup alerts (On)" : "Active threats & popup alerts (Muted)"}
           >
-            <Bell className="w-4 h-4" />
+            {popupNotificationsEnabled ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4 text-slate-500" />}
             {activeIncidents.length > 0 && (
               <span className="absolute -top-1 -right-1 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
                 {activeIncidents.length}
@@ -156,8 +162,40 @@ export default function Navbar({
               onClick={(e) => e.stopPropagation()}
               className="absolute right-0 mt-2 w-80 bg-[#070a10] border border-cyan-500/40 rounded-2xl shadow-2xl overflow-hidden z-50 text-xs"
             >
-              <div className="p-3.5 border-b border-cyan-500/20 bg-[#090e18] font-bold text-white">
-                Active Threats ({activeIncidents.length})
+              <div className="p-3.5 border-b border-cyan-500/20 bg-[#090e18] flex items-center justify-between gap-2">
+                <span className="font-bold text-white">
+                  Active Threats ({activeIncidents.length})
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {onTestPopup && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotificationsOpen(false);
+                        onTestPopup();
+                      }}
+                      title="Preview threat popup notification"
+                      className="px-2 py-1 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      Test
+                    </button>
+                  )}
+                  {onTogglePopups && (
+                    <button
+                      type="button"
+                      onClick={onTogglePopups}
+                      title={popupNotificationsEnabled ? "Mute automatic threat popups" : "Enable automatic threat popups"}
+                      className={`px-2 py-1 rounded-lg border text-[10px] font-semibold cursor-pointer ${
+                        popupNotificationsEnabled
+                          ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
+                          : "bg-slate-800 border-slate-700 text-slate-400"
+                      }`}
+                    >
+                      {popupNotificationsEnabled ? "Popups On" : "Popups Off"}
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="max-h-64 overflow-y-auto divide-y divide-slate-800/60">
@@ -173,7 +211,11 @@ export default function Navbar({
                       key={inc.id}
                       onClick={() => {
                         setNotificationsOpen(false);
-                        if (onNavigateTab) onNavigateTab("incidents");
+                        if (onSelectIncident) {
+                          onSelectIncident(inc.id);
+                        } else if (onNavigateTab) {
+                          onNavigateTab("incidents");
+                        }
                       }}
                       className="p-3 hover:bg-cyan-500/5 cursor-pointer space-y-1"
                     >

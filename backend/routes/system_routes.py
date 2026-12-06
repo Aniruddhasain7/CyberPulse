@@ -139,6 +139,16 @@ def update_settings(payload: SettingsUpdateRequest, db: Session = Depends(get_db
         settings.auto_recommend_remediation = bool(payload.autoRecommendRemediation)
     if payload.verificationThresholdPct is not None:
         settings.verification_threshold_pct = float(payload.verificationThresholdPct)
+    if payload.popupNotificationsEnabled is not None:
+        settings.popup_notifications_enabled = bool(payload.popupNotificationsEnabled)
+    if payload.desktopNotificationsEnabled is not None:
+        settings.desktop_notifications_enabled = bool(payload.desktopNotificationsEnabled)
+    if payload.notificationMinRiskScore is not None:
+        settings.notification_min_risk_score = max(0, min(100, int(payload.notificationMinRiskScore)))
+    if payload.popupAutoDismissSec is not None:
+        settings.popup_auto_dismiss_sec = max(0, min(60, int(payload.popupAutoDismissSec)))
+    if payload.soundAlertsEnabled is not None:
+        settings.sound_alerts_enabled = bool(payload.soundAlertsEnabled)
 
     db.commit()
     db.refresh(settings)
@@ -165,6 +175,11 @@ def reset_settings(db: Session = Depends(get_db)):
     settings.correlation_window_sec = 300
     settings.auto_recommend_remediation = True
     settings.verification_threshold_pct = 60.0
+    settings.popup_notifications_enabled = True
+    settings.desktop_notifications_enabled = False
+    settings.notification_min_risk_score = 0
+    settings.popup_auto_dismiss_sec = 8
+    settings.sound_alerts_enabled = False
     db.commit()
     db.refresh(settings)
 

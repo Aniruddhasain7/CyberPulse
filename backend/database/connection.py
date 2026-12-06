@@ -77,6 +77,11 @@ def _migrate_existing_columns():
             ("correlation_window_sec", "INTEGER NOT NULL DEFAULT 300"),
             ("auto_recommend_remediation", "BOOLEAN NOT NULL DEFAULT 1"),
             ("verification_threshold_pct", "FLOAT NOT NULL DEFAULT 60.0"),
+            ("popup_notifications_enabled", "BOOLEAN NOT NULL DEFAULT 1"),
+            ("desktop_notifications_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("notification_min_risk_score", "INTEGER NOT NULL DEFAULT 0"),
+            ("popup_auto_dismiss_sec", "INTEGER NOT NULL DEFAULT 8"),
+            ("sound_alerts_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
         ],
     }
 

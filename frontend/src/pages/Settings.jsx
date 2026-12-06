@@ -7,7 +7,13 @@ import {
   RotateCcw,
   Play,
   Square,
+  BellRing,
+  Sparkles,
 } from "lucide-react";
+import {
+  getDesktopNotificationPermission,
+  requestDesktopNotificationPermission,
+} from "../utils/notifications";
 
 export default function Settings({
   operatingMode = "live",
@@ -31,6 +37,17 @@ export default function Settings({
   onChangeCorrelationWindow,
   verificationThresholdPct = 60,
   onChangeVerificationThreshold,
+  popupNotificationsEnabled = true,
+  onTogglePopupNotifications,
+  desktopNotificationsEnabled = false,
+  onChangeDesktopNotifications,
+  notificationMinRiskScore = 0,
+  onChangeNotificationMinRiskScore,
+  popupAutoDismissSec = 8,
+  onChangePopupAutoDismissSec,
+  soundAlertsEnabled = false,
+  onToggleSoundAlerts,
+  onTestPopup,
   onSaveSettings,
   onFactoryReset,
   isMonitoring = false,
@@ -38,6 +55,20 @@ export default function Settings({
   isTogglingMonitoring = false,
 }) {
   const [isSaved, setIsSaved] = useState(false);
+  const [desktopPerm, setDesktopPerm] = useState(() => getDesktopNotificationPermission());
+
+  const handleToggleDesktopNotifications = async () => {
+    const next = !desktopNotificationsEnabled;
+    if (!next) {
+      if (onChangeDesktopNotifications) onChangeDesktopNotifications(false);
+      return;
+    }
+    const perm = await requestDesktopNotificationPermission();
+    setDesktopPerm(perm);
+    if (onChangeDesktopNotifications) {
+      onChangeDesktopNotifications(perm === "granted");
+    }
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -54,6 +85,11 @@ export default function Settings({
         collectProcessEvents,
         correlationWindowSec: Number(correlationWindowSec),
         verificationThresholdPct: Number(verificationThresholdPct),
+        popupNotificationsEnabled: Boolean(popupNotificationsEnabled),
+        desktopNotificationsEnabled: Boolean(desktopNotificationsEnabled),
+        notificationMinRiskScore: Number(notificationMinRiskScore),
+        popupAutoDismissSec: Number(popupAutoDismissSec),
+        soundAlertsEnabled: Boolean(soundAlertsEnabled),
       });
     }
     setIsSaved(true);
@@ -209,6 +245,115 @@ export default function Settings({
               onChange={(e) => onChangeConfidenceThreshold && onChangeConfidenceThreshold(Number(e.target.value))}
               className="w-full accent-cyan-400 cursor-pointer"
             />
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-cyan-500/25 bg-[#070b14]/90 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-cyan-500/15">
+            <div className="flex items-center gap-2">
+              <BellRing className="w-4 h-4 text-cyan-400" />
+              <h3 className="text-sm font-bold text-white">3. Popup & Desktop Notifications</h3>
+            </div>
+            {onTestPopup && (
+              <button
+                type="button"
+                onClick={() =>
+                  onTestPopup({
+                    popupNotificationsEnabled,
+                    desktopNotificationsEnabled,
+                    soundAlertsEnabled,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/35 text-purple-300 font-semibold cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Send Test Popup</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#030508] border border-slate-800 cursor-pointer">
+              <div>
+                <div className="text-slate-200 font-semibold">In-App Threat Popups</div>
+                <div className="text-[11px] text-slate-400">Floating alert cards when threats appear</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={popupNotificationsEnabled}
+                onChange={onTogglePopupNotifications}
+                className="accent-cyan-400 shrink-0"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#030508] border border-slate-800 cursor-pointer">
+              <div>
+                <div className="text-slate-200 font-semibold">Windows / Browser Popups</div>
+                <div className="text-[11px] text-slate-400">
+                  {desktopPerm === "granted"
+                    ? "Browser permission granted"
+                    : desktopPerm === "denied"
+                    ? "Blocked in browser settings"
+                    : desktopPerm === "unsupported"
+                    ? "Unavailable in this browser"
+                    : "OS toast even when minimized"}
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={desktopNotificationsEnabled}
+                onChange={handleToggleDesktopNotifications}
+                disabled={desktopPerm === "unsupported"}
+                className="accent-cyan-400 shrink-0"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#030508] border border-slate-800 cursor-pointer">
+              <div>
+                <div className="text-slate-200 font-semibold">Alert Sound Chime</div>
+                <div className="text-[11px] text-slate-400">Play a subtle tone on new alerts</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={soundAlertsEnabled}
+                onChange={onToggleSoundAlerts}
+                className="accent-cyan-400 shrink-0"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-slate-200 font-semibold mb-1.5">Minimum Risk Score to Popup</label>
+              <select
+                value={notificationMinRiskScore}
+                onChange={(e) =>
+                  onChangeNotificationMinRiskScore && onChangeNotificationMinRiskScore(Number(e.target.value))
+                }
+                className="w-full bg-[#030508] border border-cyan-500/30 rounded-xl px-3 py-2 text-white"
+              >
+                <option value={0}>All Threats (0+ / Low & above)</option>
+                <option value={30}>Moderate & Above (30+ / 100)</option>
+                <option value={60}>Elevated & Above (60+ / 100)</option>
+                <option value={80}>High & Critical Only (80+ / 100)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-slate-200 font-semibold mb-1.5">Popup Auto-Dismiss Timing</label>
+              <select
+                value={popupAutoDismissSec}
+                onChange={(e) =>
+                  onChangePopupAutoDismissSec && onChangePopupAutoDismissSec(Number(e.target.value))
+                }
+                className="w-full bg-[#030508] border border-cyan-500/30 rounded-xl px-3 py-2 text-white"
+              >
+                <option value={5}>5 seconds</option>
+                <option value={8}>8 seconds (Default)</option>
+                <option value={15}>15 seconds</option>
+                <option value={0}>Stay until dismissed</option>
+              </select>
+            </div>
           </div>
         </div>
 
