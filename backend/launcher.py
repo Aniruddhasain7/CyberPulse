@@ -50,7 +50,12 @@ def _open_browser_when_ready(url: str, stop_flag: threading.Event | None = None)
             time.sleep(0.25)
 
 
-def _run_desktop_window(url: str, server: uvicorn.Server, stop_flag: threading.Event):
+def _run_desktop_window(
+    url: str,
+    server: uvicorn.Server,
+    stop_flag: threading.Event,
+    server_thread: threading.Thread,
+):
     import tkinter as tk
 
     root = tk.Tk()
@@ -165,6 +170,18 @@ def _run_desktop_window(url: str, server: uvicorn.Server, stop_flag: threading.E
         cursor="hand2",
     ).pack(side="left", padx=5)
 
+    def check_server_health():
+        if not server_thread.is_alive() and not stop_flag.is_set():
+            status_lbl.config(
+                text="● Server stopped unexpectedly (check netguard_ai.log)",
+                fg="#f87171",
+            )
+            stop_flag.set()
+            return
+        if not stop_flag.is_set():
+            root.after(500, check_server_health)
+
+    root.after(500, check_server_health)
     root.protocol("WM_DELETE_WINDOW", shutdown)
     root.mainloop()
 
@@ -210,7 +227,7 @@ def main():
     server_thread.start()
 
     try:
-        _run_desktop_window(url, server, stop_flag)
+        _run_desktop_window(url, server, stop_flag, server_thread)
     except Exception:
         # Fallback if display/Tk unavailable
         while server_thread.is_alive():

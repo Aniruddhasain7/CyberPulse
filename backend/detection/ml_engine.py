@@ -152,6 +152,11 @@ def ensure_netguard_models(force_reload: bool = False) -> bool:
             )
 
     if _scaler is None or _iso_forest is None or _rf_clf is None or force_reload:
+        # Ensure NumPy 2.x pickle compatibility stub is registered when frozen with PyInstaller
+        try:
+            import numpy._core.multiarray  # noqa: F401
+        except ImportError:
+            pass
         _scaler = joblib.load(scaler_p)
         _iso_forest = joblib.load(iso_p)
         _rf_clf = joblib.load(rf_p)

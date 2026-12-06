@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
+from PyInstaller.utils.hooks import collect_submodules
 
 block_cipher = None
 ROOT = Path(SPECPATH).parent
@@ -29,6 +30,7 @@ a = Analysis(
         "sklearn.ensemble._iforest",
         "sklearn.ensemble._forest",
         "tkinter",
+        *collect_submodules("numpy._core"),
     ],
     hookspath=[],
     hooksconfig={},
