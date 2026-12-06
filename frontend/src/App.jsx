@@ -153,7 +153,7 @@ export default function App() {
         ml_prediction: "PortScan",
         ml_confidence: 0.94,
         event_count: 5,
-        summary: "Preview of CyberPulse real-time threat popup notification with hover-to-pause and quick navigation.",
+        summary: "Preview of NetGuard AI real-time threat popup notification with hover-to-pause and quick navigation.",
         hasAction: true,
         escalated: false,
         isTest: true,
@@ -544,7 +544,7 @@ export default function App() {
 
       <div className="lg:pl-64 flex flex-col flex-1 min-w-0">
         <Navbar
-          pageTitle={titles[activeTab] || "CyberPulse AI"}
+          pageTitle={titles[activeTab] || "NetGuard AI"}
           onMenuClick={() => setIsSidebarOpen(true)}
           backendStatus={backendStatus}
           isModelOnline={isModelOnline}
@@ -589,7 +589,7 @@ export default function App() {
         {backendStatus === "offline" && (
           <div className="bg-rose-950/95 border-b border-rose-500/50 px-4 sm:px-6 py-2.5 flex items-center justify-between text-xs text-rose-200 z-20 sticky top-16 font-mono">
             <span>
-              <strong className="text-rose-300 font-orbitron">BACKEND DISCONNECTED:</strong> Start backend or launch CyberPulse AI.
+              <strong className="text-rose-300 font-orbitron">BACKEND DISCONNECTED:</strong> Start backend or launch NetGuard AI.
             </span>
             <button
               onClick={() => loadData(false)}

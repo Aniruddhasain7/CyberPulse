@@ -204,7 +204,7 @@ def execute_remediation(
         db.commit()
         raise ValueError(val_note)
 
-    rule_name = action.rule_name or f"CyberPulse_Block_{action.id}"
+    rule_name = action.rule_name or f"NetGuardAI_Block_{action.id}"
     action.rule_name = rule_name
     proto = (action.protocol or "TCP").upper()
     if proto not in ("TCP", "UDP", "Any"):

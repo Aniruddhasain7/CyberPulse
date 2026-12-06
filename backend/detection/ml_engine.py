@@ -130,10 +130,10 @@ def _active_feature_names() -> list[str]:
     return list(FEATURE_NAMES)
 
 
-def ensure_cyberpulse_models(force_reload: bool = False) -> bool:
+def ensure_netguard_models(force_reload: bool = False) -> bool:
     global _scaler, _iso_forest, _rf_clf
-    bundled_dir = Config.CYBERPULSE_MODELS_DIR
-    writable_dir = Config.DATA_DIR / "cyberpulse_models"
+    bundled_dir = Config.NETGUARD_MODELS_DIR
+    writable_dir = Config.DATA_DIR / "netguard_ai_models"
 
     def _paths(d: Path):
         return (
@@ -504,7 +504,7 @@ def _tree_path_contributions(
 
 def analyze_event_ml(event_dict: dict) -> dict:
     """Run Isolation Forest + Random Forest + TreeSHAP attribution + hybrid context analysis."""
-    ensure_cyberpulse_models()
+    ensure_netguard_models()
     t_start = time.perf_counter()
 
     feature_names = _active_feature_names()
@@ -564,8 +564,8 @@ def analyze_event_ml(event_dict: dict) -> dict:
     }
 
 
-def get_cyberpulse_ml_status() -> dict:
-    ensure_cyberpulse_models()
+def get_netguard_ml_status() -> dict:
+    ensure_netguard_models()
     return {
         "dataset": "CIC-IDS2017",
         "isolation_forest_loaded": _iso_forest is not None,

@@ -12,7 +12,7 @@ def get_bundle_dir() -> Path:
 def get_data_dir() -> Path:
     if getattr(sys, "frozen", False):
         local_app_data = os.getenv("LOCALAPPDATA") or str(Path.home())
-        data_dir = Path(local_app_data) / "CyberPulse"
+        data_dir = Path(local_app_data) / "NetGuard AI"
         data_dir.mkdir(parents=True, exist_ok=True)
         return data_dir
     return Path(__file__).resolve().parent
@@ -28,11 +28,11 @@ class Config:
     BUNDLE_DIR = BUNDLE_DIR
     DATA_DIR = DATA_DIR
 
-    DB_PATH = Path(os.getenv("CYBERPULSE_DB_PATH", str(DATA_DIR / "cyberpulse.db")))
+    DB_PATH = Path(os.getenv("NETGUARD_DB_PATH", str(DATA_DIR / "netguard_ai.db")))
     SQLALCHEMY_DATABASE_URI = f"sqlite:///{DB_PATH.as_posix()}"
 
-    CYBERPULSE_MODELS_DIR = Path(
-        os.getenv("CYBERPULSE_MODELS_DIR", str(BUNDLE_DIR / "ml" / "cyberpulse_models"))
+    NETGUARD_MODELS_DIR = Path(
+        os.getenv("NETGUARD_MODELS_DIR", str(BUNDLE_DIR / "ml" / "netguard_ai_models"))
     )
 
     FRONTEND_DIST_DIR = Path(
@@ -47,6 +47,6 @@ class Config:
     )
 
     CAPTURE_IDLE_TIMEOUT = int(os.getenv("CAPTURE_IDLE_TIMEOUT", "5"))
-    HOST = os.getenv("CYBERPULSE_HOST", "127.0.0.1")
-    PORT = int(os.getenv("CYBERPULSE_PORT", "5000"))
+    HOST = os.getenv("NETGUARD_HOST", "127.0.0.1")
+    PORT = int(os.getenv("NETGUARD_PORT", "5000"))
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*")

@@ -177,7 +177,7 @@ export default function Dashboard({
             </div>
 
             <h2 className="text-xl sm:text-2xl font-bold text-white font-orbitron">
-              Welcome to CyberPulse
+              Welcome to NetGuard AI
             </h2>
             <p className="text-sm text-slate-300 max-w-2xl">
               Your smart security assistant watches for suspicious activity, explains why something looks risky, and helps you block and verify threats safely.
@@ -259,7 +259,7 @@ export default function Dashboard({
           <div className="pt-3 border-t border-amber-500/25 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs text-amber-200">
-                <strong>Demo Simulator Mode:</strong> Pick any practice attack below to see how CyberPulse detects, scores, blocks, and verifies it. <em>(Safe test data — not a real attack.)</em>
+                <strong>Demo Simulator Mode:</strong> Pick any practice attack below to see how NetGuard AI detects, scores, blocks, and verifies it. <em>(Safe test data — not a real attack.)</em>
               </div>
               <div className="flex items-center gap-2 text-xs">
                 <span className="text-slate-400">Test IP:</span>

@@ -55,7 +55,7 @@ export default function RemediationCentre({
             <h2 className="text-xl font-bold text-white font-orbitron">Protection & Fix</h2>
           </div>
           <p className="text-xs sm:text-sm text-slate-300">
-            CyberPulse never blocks anything automatically without asking you first. Follow the 3 easy steps below to approve a block, apply it safely, and check that the threat stopped.
+            NetGuard AI never blocks anything automatically without asking you first. Follow the 3 easy steps below to approve a block, apply it safely, and check that the threat stopped.
           </p>
         </div>
 
@@ -78,7 +78,7 @@ export default function RemediationCentre({
             <ShieldCheck className="w-10 h-10 text-emerald-400/60 mx-auto" />
             <p className="text-base font-bold text-white">No Fixes Needed Right Now</p>
             <p className="text-xs text-slate-400">
-              When CyberPulse finds a high-risk threat, a recommended block action will appear here for your approval.
+              When NetGuard AI finds a high-risk threat, a recommended block action will appear here for your approval.
             </p>
           </div>
         ) : (
@@ -126,7 +126,7 @@ export default function RemediationCentre({
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div className="p-3.5 rounded-xl bg-[#030508] border border-slate-800 space-y-2">
                     <div className="font-bold text-cyan-300">Step 1: Approve or Dismiss</div>
-                    <p className="text-[11px] text-slate-400">Decide whether to allow CyberPulse to block this connection.</p>
+                    <p className="text-[11px] text-slate-400">Decide whether to allow NetGuard AI to block this connection.</p>
                     {rem.approval_status === "Pending Approval" ? (
                       <div className="flex flex-wrap gap-2 pt-1">
                         <button

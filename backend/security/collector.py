@@ -54,7 +54,7 @@ def collect_windows_event_logs(
 ) -> dict[str, Any]:
     """
     Stage 1: Collect authorized Windows Event Log records from the local Windows computer
-    and feed new records into the unified CyberPulse pipeline (mode='live').
+    and feed new records into the unified NetGuard AI pipeline (mode='live').
     Gracefully handles non-admin access restrictions on the Security log.
     """
     if os.name != "nt" or not HAS_WIN32EVTLOG:

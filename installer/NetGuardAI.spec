@@ -5,10 +5,10 @@ block_cipher = None
 ROOT = Path(SPECPATH).parent
 BACKEND = ROOT / "backend"
 FRONTEND_DIST = ROOT / "frontend" / "dist"
-ICON_PATH = ROOT / "installer" / "cyberpulse.ico"
+ICON_PATH = ROOT / "installer" / "netguard_ai.ico"
 
 datas = [
-    (str(BACKEND / "ml" / "cyberpulse_models"), "ml/cyberpulse_models"),
+    (str(BACKEND / "ml" / "netguard_ai_models"), "ml/netguard_ai_models"),
 ]
 if ICON_PATH.exists():
     datas.append((str(ICON_PATH), "."))
@@ -45,7 +45,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="CyberPulse",
+    name="NetGuardAI",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -61,5 +61,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name="CyberPulse",
+    name="NetGuardAI",
 )

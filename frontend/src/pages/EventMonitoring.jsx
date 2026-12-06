@@ -75,7 +75,7 @@ export default function EventMonitoring({
             <h2 className="text-xl font-bold text-white font-orbitron">Activity Log</h2>
           </div>
           <p className="text-xs sm:text-sm text-slate-300">
-            Every Windows log, running program, and network connection inspected by CyberPulse. Badges show whether an event is <strong>Real Activity</strong> or a <strong>Demo Simulation</strong>.
+            Every Windows log, running program, and network connection inspected by NetGuard AI. Badges show whether an event is <strong>Real Activity</strong> or a <strong>Demo Simulation</strong>.
           </p>
         </div>
 

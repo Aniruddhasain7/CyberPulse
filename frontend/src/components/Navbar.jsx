@@ -15,7 +15,7 @@ import {
 import SeverityBadge from "./SeverityBadge";
 
 export default function Navbar({
-  pageTitle = "CyberPulse",
+  pageTitle = "NetGuard AI",
   onMenuClick,
   backendStatus = "standby",
   isModelOnline = true,
@@ -86,7 +86,7 @@ export default function Navbar({
                   ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
                   : "text-slate-400 hover:text-slate-200"
               }`}
-              title="Run safe simulated attacks to test CyberPulse"
+              title="Run safe simulated attacks to test NetGuard AI"
             >
               <FlaskConical className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Demo Simulator</span>

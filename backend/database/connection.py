@@ -44,7 +44,7 @@ def get_db():
 
 
 def _migrate_existing_columns():
-    """Safely add any newly introduced columns to legacy cyberpulse.db tables."""
+    """Safely add any newly introduced columns to legacy netguard_ai.db tables."""
     inspector = inspect(engine)
     existing_tables = set(inspector.get_table_names())
 

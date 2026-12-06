@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from capture.packet_capture import get_capture_status, reset_capture_state, start_capture, stop_capture
 from database.connection import get_db
-from detection.ml_engine import get_cyberpulse_ml_status
+from detection.ml_engine import get_netguard_ml_status
 from models import (
     Alert,
     AuditLog,
@@ -88,7 +88,7 @@ def start_sniffer(payload: MonitoringStartRequest | None = None, db: Session = D
     db.commit()
 
     return {
-        "message": "CyberPulse monitoring active.",
+        "message": "NetGuard AI monitoring active.",
         "session_id": session.id,
         "interface": display_interface,
         "mode": session.mode,
@@ -117,7 +117,7 @@ def stop_sniffer(db: Session = Depends(get_db)):
     )
     db.commit()
     return {
-        "message": "CyberPulse monitoring stopped.",
+        "message": "NetGuard AI monitoring stopped.",
         "running": False,
         "capture_active": False,
         "session_id": None,
@@ -179,7 +179,7 @@ def system_status(db: Session = Depends(get_db)):
     total_incidents = db.query(func.count(Incident.id)).scalar() or 0
     total_system_intrusions = db.query(func.count(Alert.id)).scalar() or 0
 
-    model_info = get_cyberpulse_ml_status()
+    model_info = get_netguard_ml_status()
 
     return {
         "system_online": True,

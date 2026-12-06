@@ -39,7 +39,7 @@ def _normalize_severity(val: Any) -> str:
 def normalize_event(raw_event: dict, mode: str = "live", scenario_name: str | None = None) -> dict:
     """
     Stage 2: Map source-specific fields (Windows Event Log, Scapy Network Flow,
-    Process Monitor, or Security Testing Lab) into the common CyberPulse event schema.
+    Process Monitor, or Security Testing Lab) into the common NetGuard AI event schema.
     """
     norm_mode = "simulated" if str(mode).lower() in ("simulated", "demo", "test") else "live"
     data_label = "Simulated / test" if norm_mode == "simulated" else "Live / collected"
@@ -107,7 +107,7 @@ def process_raw_event(
     traffic_flow_id: int | None = None,
 ) -> tuple[NormalizedEvent, Incident | None]:
     """
-    Unified CyberPulse AI pipeline used identically by both Live Mode and Demo Simulator Mode:
+    Unified NetGuard AI pipeline used identically by both Live Mode and Demo Simulator Mode:
     Raw Event -> Normalization -> ML Analysis (Isolation Forest + Random Forest + TreeSHAP) ->
     Database Persistence -> Correlation & Deduplication -> Incident Reconstruction ->
     Contextual Risk Scoring -> Response Recommendation.

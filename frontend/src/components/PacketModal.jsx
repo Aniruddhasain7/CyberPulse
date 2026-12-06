@@ -339,7 +339,7 @@ export default function PacketModal({ flow, onClose }) {
 
         <div className="p-4 bg-[#050810] border-t border-cyan-500/20 flex items-center justify-between">
           <span className="text-[11px] text-slate-500 font-sans">
-            CyberPulse Connection Inspector
+            NetGuard AI Connection Inspector
           </span>
           <button
             onClick={onClose}

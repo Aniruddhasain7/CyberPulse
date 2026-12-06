@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# Point CYBERPULSE_DB_PATH to an isolated temp SQLite file before importing backend modules
+# Point NETGUARD_DB_PATH to an isolated temp SQLite file before importing backend modules
 _TMP_DIR = tempfile.TemporaryDirectory()
-os.environ["CYBERPULSE_DB_PATH"] = str(Path(_TMP_DIR.name) / "test_cyberpulse.db")
+os.environ["NETGUARD_DB_PATH"] = str(Path(_TMP_DIR.name) / "test_netguard_ai.db")
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
@@ -16,13 +16,13 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app import create_app  # noqa: E402
 from database.connection import SessionLocal, engine, init_db  # noqa: E402
-from detection.ml_engine import analyze_event_ml, get_cyberpulse_ml_status  # noqa: E402
+from detection.ml_engine import analyze_event_ml, get_netguard_ml_status  # noqa: E402
 from security.pipeline import normalize_event  # noqa: E402
 from security.remediation import execute_remediation, validate_remediation_target  # noqa: E402
 from security.risk_engine import calculate_contextual_risk, get_risk_band  # noqa: E402
 
 
-class TestCyberPulsePipeline(unittest.TestCase):
+class TestNetGuardPipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         init_db()
@@ -59,7 +59,7 @@ class TestCyberPulsePipeline(unittest.TestCase):
         self.assertEqual(norm_sim["scenario_name"], "Repeated Authentication Failures")
 
     def test_02_ml_models_and_shap_explanations(self):
-        status = get_cyberpulse_ml_status()
+        status = get_netguard_ml_status()
         self.assertTrue(status["isolation_forest_loaded"])
         self.assertTrue(status["random_forest_loaded"])
         self.assertEqual(len(status["features"]), 70)

@@ -44,7 +44,7 @@ export function sendDesktopNotification(popup, onClick) {
     const notification = new Notification(title, {
       body: parts.join(" • "),
       icon: "/logo.png",
-      tag: popup.isTest ? "cyberpulse-test-alert" : `cyberpulse-incident-${popup.incidentId}`,
+      tag: popup.isTest ? "netguard-ai-test-alert" : `netguard-ai-incident-${popup.incidentId}`,
       renotify: true,
     });
 

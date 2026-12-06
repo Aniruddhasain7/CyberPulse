@@ -48,7 +48,7 @@ def _get_or_create_attack_type(db: Session, name: str, severity: str) -> AttackT
     at = AttackType(
         name=name,
         severity=severity,
-        description=f"Detected by CyberPulse Hybrid AI Engine: {name}",
+        description=f"Detected by NetGuard AI Hybrid AI Engine: {name}",
     )
     db.add(at)
     db.flush()
@@ -238,7 +238,7 @@ def correlate_and_score_event(db: Session, event: NormalizedEvent) -> Incident |
         )
         if not existing_rem:
             valid, val_note = validate_remediation_target(rec["target_ip"], rec["target_port"])
-            rule_name = f"CyberPulse_Block_{incident.id}_{rec['target_ip'].replace('.', '_').replace(':', '_')}"
+            rule_name = f"NetGuardAI_Block_{incident.id}_{rec['target_ip'].replace('.', '_').replace(':', '_')}"
             rem = RemediationAction(
                 incident_id=incident.id,
                 action_type="firewall_block",

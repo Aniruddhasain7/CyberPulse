@@ -1,29 +1,29 @@
-# CyberPulse AI — Smart Windows Threat Detection & Protection
+# NetGuard AI — Smart Windows Threat Detection & Protection
 
-CyberPulse watches your Windows device for suspicious activity, groups related events into clear threats, explains why something looks risky in plain English, lets you approve firewall protection, and double-checks that the threat actually stopped.
+NetGuard AI watches your Windows device for suspicious activity, groups related events into clear threats, explains why something looks risky in plain English, lets you approve firewall protection, and double-checks that the threat actually stopped.
 
 ---
 
 ## Direct Download (Windows)
 
 <p align="left">
-  <a href="https://github.com/Aniruddhasain7/CyberPulse/releases/latest/download/CyberPulse-Setup-2.0.0.exe">
-    <img src="https://img.shields.io/badge/Download_for_Windows-CyberPulse--Setup--2.0.0.exe-10B981?style=for-the-badge&logo=windows&logoColor=white" alt="Download CyberPulse Windows Installer" />
+  <a href="https://github.com/Aniruddhasain7/NetGuard-AI/releases/latest/download/NetGuardAI-Setup-2.0.0.exe">
+    <img src="https://img.shields.io/badge/Download_for_Windows-NetGuardAI--Setup--2.0.0.exe-10B981?style=for-the-badge&logo=windows&logoColor=white" alt="Download NetGuard AI Windows Installer" />
   </a>
   &nbsp;
-  <a href="https://github.com/Aniruddhasain7/CyberPulse/releases/latest">
+  <a href="https://github.com/Aniruddhasain7/NetGuard-AI/releases/latest">
     <img src="https://img.shields.io/badge/GitHub_Releases-v2.0.0-0EA5E9?style=for-the-badge&logo=github&logoColor=white" alt="View GitHub Releases" />
   </a>
 </p>
 
-- **Direct Installer Link**: [CyberPulse-Setup-2.0.0.exe](https://github.com/Aniruddhasain7/CyberPulse/releases/latest/download/CyberPulse-Setup-2.0.0.exe)
-- **All Releases & Release Notes**: [View Latest Release](https://github.com/Aniruddhasain7/CyberPulse/releases/latest)
+- **Direct Installer Link**: [NetGuardAI-Setup-2.0.0.exe](https://github.com/Aniruddhasain7/NetGuard-AI/releases/latest/download/NetGuardAI-Setup-2.0.0.exe)
+- **All Releases & Release Notes**: [View Latest Release](https://github.com/Aniruddhasain7/NetGuard-AI/releases/latest)
 
 ---
 
 ## System Architecture
 
-CyberPulse routes both **Live Mode** telemetry and **Demo Simulator** scenarios through the exact same normalization, AI/ML inference, correlation, contextual risk scoring, human-approved remediation, and post-action verification pipeline.
+NetGuard AI routes both **Live Mode** telemetry and **Demo Simulator** scenarios through the exact same normalization, AI/ML inference, correlation, contextual risk scoring, human-approved remediation, and post-action verification pipeline.
 
 ```mermaid
 flowchart TD
@@ -50,7 +50,7 @@ flowchart TD
     end
 
     subgraph StorageUI["4. Persistence, API & Dashboard"]
-        DB["SQLite + SQLAlchemy (cyberpulse.db)"]
+        DB["SQLite + SQLAlchemy (netguard_ai.db)"]
         API["FastAPI Backend (REST API + Static SPA)"]
         UI["React 19 + Vite 8 + Tailwind CSS v4 Dashboard"]
     end
@@ -89,7 +89,7 @@ flowchart TD
 ## Project Structure
 
 ```text
-CyberPulse/
+NetGuard-AI/
 ├── backend/
 │   ├── app.py                     # FastAPI app, lifespan model loading & SPA serving
 │   ├── config.py                  # Paths, SQLite URI, capture & server settings
@@ -106,7 +106,7 @@ CyberPulse/
 │   │   └── ml_engine.py           # 70-feature extractor, IF+RF inference & TreeSHAP
 │   ├── ml/
 │   │   ├── cyber_training.ipynb   # Google Colab CIC-IDS2017 training notebook
-│   │   └── cyberpulse_models/     # scaler.joblib, isolation_forest.joblib, random_forest.joblib
+│   │   └── netguard_ai_models/    # scaler.joblib, isolation_forest.joblib, random_forest.joblib
 │   ├── routes/
 │   │   ├── monitoring_routes.py   # Monitoring control, mode switch & traffic flow APIs
 │   │   ├── incident_routes.py     # Events, incidents, simulator, remediation & reports APIs
@@ -120,7 +120,7 @@ CyberPulse/
 │   │   ├── simulator.py           # 8 Demo Simulator scenarios (incl. CIC-IDS2017 profiles)
 │   │   └── verification.py        # Pre/post-remediation socket probe verification
 │   └── tests/
-│       └── test_cyberpulse_pipeline.py
+│       └── test_netguard_pipeline.py
 ├── frontend/
 │   └── src/
 │       ├── App.jsx
@@ -130,8 +130,8 @@ CyberPulse/
 │       └── utils/notifications.js # Browser/Windows Notification API & Web Audio alert chime helpers
 └── installer/
     ├── build_windows.ps1          # Frontend build + PyInstaller + Inno Setup script
-    ├── CyberPulse.spec
-    └── CyberPulseSetup.iss
+    ├── NetGuardAI.spec
+    └── NetGuardAISetup.iss
 ```
 
 ---
@@ -144,12 +144,12 @@ CyberPulse/
 - Optional: [Npcap](https://npcap.com/) for live network packet monitoring
 
 ### Step 1: Install
-1. Download **[CyberPulse-Setup-2.0.0.exe](https://github.com/Aniruddhasain7/CyberPulse/releases/latest/download/CyberPulse-Setup-2.0.0.exe)**.
-2. Double-click the installer and follow the setup wizard (installs locally under `%LOCALAPPDATA%\Programs\CyberPulse`).
-3. Launch **CyberPulse AI** from your Start Menu or Desktop shortcut.
+1. Download **[NetGuardAI-Setup-2.0.0.exe](https://github.com/Aniruddhasain7/NetGuard-AI/releases/latest/download/NetGuardAI-Setup-2.0.0.exe)**.
+2. Double-click the installer and follow the setup wizard (installs locally under `%LOCALAPPDATA%\Programs\NetGuardAI`).
+3. Launch **NetGuard AI** from your Start Menu or Desktop shortcut.
 
 ### Step 2: Two Simple Modes
-CyberPulse opens a compact desktop control window (**Open Dashboard**, **Data Folder**, **Stop & Exit**), stores local data in `%LOCALAPPDATA%\CyberPulse\cyberpulse.db`, and opens your dashboard at `http://127.0.0.1:5000`.
+NetGuard AI opens a compact desktop control window (**Open Dashboard**, **Data Folder**, **Stop & Exit**), stores local data in `%LOCALAPPDATA%\NetGuard AI\netguard_ai.db`, and opens your dashboard at `http://127.0.0.1:5000`.
 
 Switch between **two modes** in the top navigation bar or on **Overview**:
 - **Live Mode**: Click **Scan Windows Logs Now** or **Start Live Monitor** to watch real Windows Event Logs, running programs, and live network connections (**Real Activity**).
@@ -171,8 +171,8 @@ Switch between **two modes** in the top navigation bar or on **Overview**:
 7. **Real-Time Popup Notifications (Bell Menu & Floating Alerts)**: New or escalated threats automatically display stacked popup cards with risk score, severity, AI verdict, hover-to-pause auto-dismiss, and one-click **Inspect Threat** / **Block & Verify** shortcuts, plus quick **Popups On/Off** and **Test** controls in the top navigation bar's bell menu.
 
 ### Updating & Uninstalling
-- **Update**: Run a newer `CyberPulse-Setup-*.exe`; your local database persists in `%LOCALAPPDATA%\CyberPulse\cyberpulse.db`.
-- **Uninstall**: **Windows Settings → Apps → Installed apps → CyberPulse AI → Uninstall**.
+- **Update**: Run a newer `NetGuardAI-Setup-*.exe`; your local database persists in `%LOCALAPPDATA%\NetGuard AI\netguard_ai.db`.
+- **Uninstall**: **Windows Settings → Apps → Installed apps → NetGuard AI → Uninstall**.
 
 ---
 
@@ -202,9 +202,9 @@ cd frontend; npm run lint; npm run build
 | :--- | :--- | :--- |
 | **Frontend UI** | **React 19**, **Vite 8**, **Tailwind CSS v4**, **Lucide React**, **Oxlint** | Interactive local web dashboard (**Overview**, **Activity Log**, **Threats & Risk**, **Protection & Fix**, **Reports**, **Settings**) |
 | **Backend API** | **Python 3.11+**, **FastAPI**, **Uvicorn**, **Pydantic** | REST API endpoints, SPA static serving, request validation, and background monitoring orchestration |
-| **Database** | **SQLite** + **SQLAlchemy 2** | Zero-config local persistence for events, correlated incidents, risk scores, firewall actions, verifications, and audit logs (`cyberpulse.db`) |
+| **Database** | **SQLite** + **SQLAlchemy 2** | Zero-config local persistence for events, correlated incidents, risk scores, firewall actions, verifications, and audit logs (`netguard_ai.db`) |
 | **AI & Machine Learning** | **Scikit-learn 1.6.1** (**Isolation Forest**, **Random Forest**, **StandardScaler**), **NumPy**, **Pandas**, **Joblib**, **TreeSHAP** path attribution | Trained on **CIC-IDS2017** (**70 network flow features**, **12 classes**: `Benign`, `Bot`, `DDoS`, `DoS GoldenEye`, `DoS Hulk`, `DoS Slowhttptest`, `DoS slowloris`, `FTP-Patator`, `PortScan`, `SSH-Patator`, `Web Attack - Brute Force`, `Web Attack - XSS`) for anomaly detection, multi-class classification, and plain-English feature attribution |
 | **Windows Integration** | **pywin32** (`win32evtlog`), **PowerShell `NetSecurity`** (`New-NetFirewallRule`, `Get-NetFirewallRule`, `Remove-NetFirewallRule`), Windows UAC (`RunAs`) | Authorized local Windows Event Log collection (`Security`, `System`, `Application`), process snapshots, and reversible Windows Defender Firewall remediation |
 | **Network Analysis** | **Scapy** + Python `socket` probe harness | Live bidirectional network flow capture (with optional Npcap) and pre/post-remediation connection verification |
-| **Desktop Packaging & Release** | **Tkinter** launcher, **PyInstaller**, **Inno Setup 6**, **GitHub Actions** | Standalone desktop control window (`CyberPulse.exe`), Windows installer (`CyberPulse-Setup-2.0.0.exe`), and automated GitHub Releases |
+| **Desktop Packaging & Release** | **Tkinter** launcher, **PyInstaller**, **Inno Setup 6**, **GitHub Actions** | Standalone desktop control window (`NetGuardAI.exe`), Windows installer (`NetGuardAI-Setup-2.0.0.exe`), and automated GitHub Releases |
 | **Testing** | Python **unittest** + FastAPI **TestClient** (`httpx`) | Automated unit and end-to-end API pipeline verification |

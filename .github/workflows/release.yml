@@ -1,4 +1,4 @@
-name: Build and Release CyberPulse Windows Installer
+name: Build and Release NetGuard AI Windows Installer
 
 on:
   push:
@@ -32,7 +32,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt pyinstaller
 
-      - name: Run CyberPulse backend test suite
+      - name: Run NetGuard AI backend test suite
         run: python -m unittest discover -s backend/tests -v
 
       - name: Install frontend dependencies and build
@@ -41,22 +41,22 @@ jobs:
           npm ci
           npm run build
 
-      - name: Verify CyberPulse ML artifacts
+      - name: Verify NetGuard AI ML artifacts
         working-directory: backend
-        run: python -c "from detection.ml_engine import ensure_cyberpulse_models; ensure_cyberpulse_models()"
+        run: python -c "from detection.ml_engine import ensure_netguard_models; ensure_netguard_models()"
 
       - name: Package executable with PyInstaller
-        run: pyinstaller --noconfirm installer/CyberPulse.spec
+        run: pyinstaller --noconfirm installer/NetGuardAI.spec
 
       - name: Build Windows installer with Inno Setup
         run: |
           choco install innosetup -y
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\CyberPulseSetup.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\NetGuardAISetup.iss
 
       - name: Upload Windows Installer Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CyberPulse-Windows-Installer
+          name: NetGuardAI-Windows-Installer
           path: installer/output/*.exe
 
       - name: Publish GitHub Release

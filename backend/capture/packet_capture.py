@@ -92,7 +92,7 @@ def _save_flow(session_id: int, flow: dict):
         db.add(traffic)
         db.flush()
 
-        # Feed into unified CyberPulse AI pipeline (Isolation Forest + Random Forest + TreeSHAP)
+        # Feed into unified NetGuard AI pipeline (Isolation Forest + Random Forest + TreeSHAP)
         raw_net_event = {
             "external_event_id": f"FLOW-{traffic.id}",
             "timestamp": datetime.now(timezone.utc).isoformat(),

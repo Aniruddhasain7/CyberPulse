@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from capture.packet_capture import reset_capture_state
 from config import Config
 from database.connection import SessionLocal, init_db
-from detection.ml_engine import ensure_cyberpulse_models
+from detection.ml_engine import ensure_netguard_models
 from models import MonitoringSession, get_or_create_settings, seed_default_attack_types
 from routes.monitoring_routes import router as monitoring_router
 from routes.incident_routes import router as incident_router
@@ -22,7 +22,7 @@ from routes.system_routes import router as system_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    ensure_cyberpulse_models()
+    ensure_netguard_models()
     reset_capture_state()
 
     db = SessionLocal()
@@ -44,7 +44,7 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     init_db()
     app = FastAPI(
-        title="CyberPulse AI",
+        title="NetGuard AI",
         description="AI-Assisted Threat Detection, Attack Correlation & Verified Adaptive Response Platform",
         version="2.0.0",
         lifespan=lifespan,
@@ -66,7 +66,7 @@ def create_app() -> FastAPI:
     def health():
         return {
             "status": "healthy",
-            "service": "CyberPulse AI",
+            "service": "NetGuard AI",
             "backend": "FastAPI + SQLAlchemy + SQLite",
         }
 
@@ -92,8 +92,8 @@ def create_app() -> FastAPI:
         @app.get("/")
         def home():
             return {
-                "name": "CyberPulse AI",
-                "message": "CyberPulse AI FastAPI backend is running",
+                "name": "NetGuard AI",
+                "message": "NetGuard AI FastAPI backend is running",
                 "status": "success",
                 "workflow": "Collect -> Normalize -> Correlate -> AI/ML -> Reconstruct -> Risk Score -> Recommend -> Approve & Execute -> Verify -> Report",
             }

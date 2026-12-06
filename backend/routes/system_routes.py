@@ -3,7 +3,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from detection.ml_engine import get_cyberpulse_ml_status
+from detection.ml_engine import get_netguard_ml_status
 from models import (
     Alert,
     AttackType,
@@ -90,7 +90,7 @@ def get_statistics(db: Session = Depends(get_db)):
 
 @router.get("/api/model")
 def get_model_info():
-    ml_info = get_cyberpulse_ml_status()
+    ml_info = get_netguard_ml_status()
     loaded = bool(ml_info.get("random_forest_loaded") and ml_info.get("isolation_forest_loaded"))
     return {
         "loaded": loaded,
@@ -154,7 +154,7 @@ def update_settings(payload: SettingsUpdateRequest, db: Session = Depends(get_db
     db.refresh(settings)
 
     return {
-        "message": "CyberPulse configuration saved.",
+        "message": "NetGuard AI configuration saved.",
         "settings": settings.to_dict(),
     }
 
@@ -184,6 +184,6 @@ def reset_settings(db: Session = Depends(get_db)):
     db.refresh(settings)
 
     return {
-        "message": "CyberPulse configuration reset to defaults.",
+        "message": "NetGuard AI configuration reset to defaults.",
         "settings": settings.to_dict(),
     }

@@ -101,7 +101,7 @@ export default function Settings({
       <div className="p-5 rounded-2xl border border-cyan-500/25 bg-[#070b14]/90">
         <h2 className="text-xl font-bold text-white font-orbitron">Settings</h2>
         <p className="text-xs sm:text-sm text-slate-300 mt-1">
-          Choose which activity sources CyberPulse watches, how sensitive threat alerts should be, and how important this computer is for risk scoring.
+          Choose which activity sources NetGuard AI watches, how sensitive threat alerts should be, and how important this computer is for risk scoring.
         </p>
       </div>
 
