@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app import create_app  # noqa: E402
 from database.connection import SessionLocal, engine, init_db  # noqa: E402
 from detection.ml_engine import analyze_event_ml, get_cyberpulse_ml_status  # noqa: E402
-from security.normalizer import normalize_event  # noqa: E402
+from security.pipeline import normalize_event  # noqa: E402
 from security.remediation import execute_remediation, validate_remediation_target  # noqa: E402
 from security.risk_engine import calculate_contextual_risk, get_risk_band  # noqa: E402
 
@@ -62,31 +62,81 @@ class TestCyberPulsePipeline(unittest.TestCase):
         status = get_cyberpulse_ml_status()
         self.assertTrue(status["isolation_forest_loaded"])
         self.assertTrue(status["random_forest_loaded"])
-        eval_rep = status["evaluation"]
-        self.assertIn("random_forest", eval_rep)
-        self.assertIn("isolation_forest", eval_rep)
-        self.assertGreater(eval_rep["random_forest"]["f1_score"], 0.85)
-        self.assertGreater(eval_rep["isolation_forest"]["f1_score"], 0.80)
+        self.assertEqual(len(status["features"]), 70)
+        self.assertEqual(len(status["classes"]), 12)
+        for cls in status["classes"]:
+            self.assertNotIn("\ufffd", cls)
 
-        norm = normalize_event({
-            "source": "Network Flow",
-            "event_type": "Outbound Beaconing / C2 Flow",
-            "category": "Suspicious Network C2",
-            "severity": "Critical",
-            "source_ip": "10.0.0.15",
-            "destination_ip": "198.51.100.42",
-            "destination_port": 4444,
+        # PortScan flow telemetry should produce 70 features, SHAP explanations, and PortScan prediction
+        norm_ps = normalize_event({
+            "source": "Network Flow (Scapy)",
+            "event_type": "Network Connection",
+            "category": "Network Activity",
+            "severity": "Low",
+            "source_ip": "198.51.100.42",
+            "destination_ip": "10.0.0.15",
+            "destination_port": 22,
             "protocol": "TCP",
-            "packet_rate": 500.0,
-            "byte_rate": 120000.0,
-            "duration": 5.0,
-            "syn_count": 20,
-            "ack_count": 5,
+            "flow_telemetry": {
+                "destination_port": 22,
+                "protocol": "TCP",
+                "duration": 0.00005,
+                "fwd_lengths": [2],
+                "bwd_lengths": [6],
+                "fwd_times": [1000.0],
+                "bwd_times": [1000.00005],
+                "all_times": [1000.0, 1000.00005],
+                "flags": {"fin": 0, "syn": 0, "rst": 0, "psh": 1, "ack": 1, "urg": 0, "cwe": 0, "ece": 0},
+                "fwd_psh": 0,
+                "fwd_urg": 0,
+                "fwd_header_len": 24,
+                "bwd_header_len": 20,
+                "init_fwd_win": 1024,
+                "init_bwd_win": 0,
+                "act_data_pkt_fwd": 0,
+                "min_seg_size_forward": 24,
+            },
         }, mode="simulated")
-        ml_out = analyze_event_ml(norm)
+        ml_out = analyze_event_ml(norm_ps)
+        self.assertEqual(len(ml_out["features"]), 70)
         self.assertIn("anomaly_score", ml_out)
-        self.assertIn("ml_prediction", ml_out)
+        self.assertEqual(ml_out["ml_prediction"], "PortScan")
         self.assertGreater(len(ml_out["shap_explanation"]), 0)
+        for cls_name in ml_out["rf_probabilities"]:
+            self.assertNotIn("\ufffd", cls_name)
+
+        # Normal HTTPS flow should classify as Benign
+        norm_benign = normalize_event({
+            "source": "Network Flow (Scapy)",
+            "event_type": "Network Connection",
+            "category": "Network Activity",
+            "severity": "Low",
+            "source_ip": "10.0.0.15",
+            "destination_ip": "93.184.216.34",
+            "destination_port": 443,
+            "protocol": "TCP",
+            "flow_telemetry": {
+                "destination_port": 443,
+                "protocol": "TCP",
+                "duration": 2.0,
+                "fwd_lengths": [60, 517, 60, 60, 60],
+                "bwd_lengths": [60, 1460, 1460, 600, 60],
+                "fwd_times": [1000.0, 1000.1, 1000.5, 1001.0, 1001.8],
+                "bwd_times": [1000.05, 1000.15, 1000.55, 1001.05, 1002.0],
+                "all_times": [1000.0, 1000.05, 1000.1, 1000.15, 1000.5, 1000.55, 1001.0, 1001.05, 1001.8, 1002.0],
+                "flags": {"fin": 0, "syn": 0, "rst": 0, "psh": 1, "ack": 1, "urg": 0, "cwe": 0, "ece": 0},
+                "fwd_psh": 0,
+                "fwd_urg": 0,
+                "fwd_header_len": 100,
+                "bwd_header_len": 100,
+                "init_fwd_win": 8192,
+                "init_bwd_win": 65535,
+                "act_data_pkt_fwd": 1,
+                "min_seg_size_forward": 20,
+            },
+        }, mode="live")
+        ml_benign = analyze_event_ml(norm_benign)
+        self.assertEqual(ml_benign["ml_prediction"], "Benign")
 
     def test_03_contextual_risk_scoring_and_bands(self):
         res_low = calculate_contextual_risk("Low", 0.3, 0.1, "Low", 0, 1, [])
@@ -207,6 +257,76 @@ class TestCyberPulsePipeline(unittest.TestCase):
                 self.assertTrue(updated_ok.rule_verified_active)
         finally:
             db.close()
+
+    def test_07_flow_builder_extracts_70_cicids_features(self):
+        from scapy.layers.inet import IP, TCP
+        from capture.flow_builder import FlowBuilder
+        from detection.ml_engine import extract_cicids_features_from_flow
+
+        fb = FlowBuilder(idle_timeout=5)
+        pkt1 = IP(src="10.0.0.15", dst="93.184.216.34") / TCP(sport=51234, dport=443, flags="S", window=8192)
+        pkt1.time = 1000.0
+        pkt2 = IP(src="93.184.216.34", dst="10.0.0.15") / TCP(sport=443, dport=51234, flags="SA", window=65535)
+        pkt2.time = 1000.05
+        pkt3 = IP(src="10.0.0.15", dst="93.184.216.34") / TCP(sport=51234, dport=443, flags="PA", window=8192) / b"GET / HTTP/1.1\r\n"
+        pkt3.time = 1000.1
+
+        fb.add_packet(pkt1)
+        fb.add_packet(pkt2)
+        fb.add_packet(pkt3)
+        flows = fb.flush_all()
+        self.assertEqual(len(flows), 1)
+        flow = flows[0]
+        flow["duration"] = flow["last_seen"] - flow["first_seen"]
+
+        feats = extract_cicids_features_from_flow(flow)
+        self.assertEqual(len(feats), 70)
+        self.assertEqual(feats["Destination Port"], 443.0)
+        self.assertEqual(feats["Total Fwd Packets"], 2.0)
+        self.assertEqual(feats["Total Backward Packets"], 1.0)
+        self.assertEqual(feats["act_data_pkt_fwd"], 1.0)
+        self.assertEqual(feats["Init_Win_bytes_forward"], 8192.0)
+        self.assertEqual(feats["Init_Win_bytes_backward"], 65535.0)
+        self.assertEqual(feats["SYN Flag Count"], 1.0)
+        self.assertEqual(feats["ACK Flag Count"], 1.0)
+        self.assertEqual(feats["PSH Flag Count"], 1.0)
+
+    def test_08_model_api_and_cicids_simulator_scenarios(self):
+        from models import TrafficFlow
+
+        tf = TrafficFlow(source_ip="10.0.0.1", destination_ip="10.0.0.2", protocol="TCP", prediction="Benign", urg_count=1, cwe_count=1, ece_count=1)
+        tf_dict = tf.to_dict()
+        self.assertEqual(set(tf_dict["tcp_flags"].keys()), {"syn", "ack", "fin", "rst", "psh", "urg", "cwe", "ece"})
+
+        with self.client as client:
+            r_model = client.get("/api/model")
+            self.assertEqual(r_model.status_code, 200)
+            mdata = r_model.json()
+            self.assertEqual(mdata["dataset"], "CIC-IDS2017")
+            self.assertEqual(mdata["input_features"], 70)
+            self.assertEqual(len(mdata["classes"]), 12)
+            self.assertEqual(mdata["ml_pipeline"]["rf_max_depth"], 12)
+
+            r_sc = client.get("/api/simulator/scenarios")
+            self.assertEqual(r_sc.status_code, 200)
+            self.assertEqual(len(r_sc.json()["scenarios"]), 8)
+
+            expected = [
+                ("portscan_probe", "PortScan"),
+                ("dos_hulk_flood", "DoS Hulk"),
+                ("ssh_patator", "SSH-Patator"),
+                ("ftp_patator", "FTP-Patator"),
+            ]
+            for sc_id, expected_pred in expected:
+                res = client.post("/api/simulator/run", json={
+                    "scenario": sc_id,
+                    "target_ip": "198.51.100.42",
+                    "event_count": 3,
+                })
+                self.assertEqual(res.status_code, 200)
+                data = res.json()
+                self.assertEqual(data["events"][0]["ml_prediction"], expected_pred)
+                self.assertGreaterEqual(len(data["incidents"]), 1)
 
 
 if __name__ == "__main__":

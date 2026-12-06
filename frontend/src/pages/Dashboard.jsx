@@ -14,8 +14,7 @@ import {
   Info,
 } from "lucide-react";
 import { TrafficChart, AttackChart } from "../components/Charts";
-import ModeLabelBadge from "../components/ModeLabelBadge";
-import SeverityBadge from "../components/SeverityBadge";
+import SeverityBadge, { ModeLabelBadge } from "../components/SeverityBadge";
 import { runDemoSimulation } from "../services/api";
 
 function StatCard({ title, value, subtitle, icon: Icon, colorScheme = "cyan" }) {
@@ -48,24 +47,52 @@ const DEFAULT_SCENARIOS = [
   },
   {
     id: "suspicious_network_communication",
-    name: "Suspicious Network C2",
-    description: "Simulates outbound beaconing to a test IP to test AI detection, firewall blocking, and verification.",
+    name: "DDoS / Network C2",
+    description: "Simulates high-rate DDoS/C2 traffic to test 70-feature CIC-IDS2017 detection, firewall block, and verification.",
     default_target_ip: "198.51.100.42",
     default_target_port: 4444,
   },
   {
     id: "unusual_process_activity",
     name: "Unusual Process Activity",
-    description: "Simulates suspicious PowerShell/script execution to test anomaly scoring and AI clues.",
+    description: "Simulates suspicious PowerShell/script execution (Event ID 4688) to test anomaly scoring and AI clues.",
     default_target_ip: "198.51.100.55",
     default_target_port: 8443,
   },
   {
     id: "combined_incident",
     name: "Combined Multi-Stage Attack",
-    description: "Simulates Recon -> Brute Force -> Unusual Process -> Outbound C2 in one grouped threat.",
+    description: "Simulates PortScan -> Auth Brute Force -> Unusual Process -> DDoS/C2 in one grouped threat.",
     default_target_ip: "198.51.100.42",
     default_target_port: 4444,
+  },
+  {
+    id: "portscan_probe",
+    name: "PortScan Recon",
+    description: "Simulates rapid TCP port probing (CIC-IDS2017 PortScan profile) against local services.",
+    default_target_ip: "198.51.100.42",
+    default_target_port: 22,
+  },
+  {
+    id: "dos_hulk_flood",
+    name: "DoS Hulk HTTP Flood",
+    description: "Simulates sustained HTTP DoS Hulk traffic with large payload bursts and high anomaly score.",
+    default_target_ip: "198.51.100.42",
+    default_target_port: 80,
+  },
+  {
+    id: "ssh_patator",
+    name: "SSH-Patator Brute Force",
+    description: "Simulates automated SSH credential brute-forcing on port 22 (CIC-IDS2017 SSH-Patator profile).",
+    default_target_ip: "198.51.100.24",
+    default_target_port: 22,
+  },
+  {
+    id: "ftp_patator",
+    name: "FTP-Patator Brute Force",
+    description: "Simulates automated FTP dictionary attacks on port 21 (CIC-IDS2017 FTP-Patator profile).",
+    default_target_ip: "198.51.100.24",
+    default_target_port: 21,
   },
 ];
 

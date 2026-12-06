@@ -1,9 +1,9 @@
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from capture.packet_capture import get_capture_status, start_capture, stop_capture
+from capture.packet_capture import get_capture_status, reset_capture_state, start_capture, stop_capture
 from database.connection import get_db
 from detection.ml_engine import get_cyberpulse_ml_status
 from models import (
@@ -39,9 +39,12 @@ def start_sniffer(payload: MonitoringStartRequest | None = None, db: Session = D
     if payload and payload.mode in ("live", "demo"):
         settings.operating_mode = payload.mode
 
-    if not interface or interface.lower() in ("default", "auto", "any", "loopback", "eth0", "wlan0", "lo"):
+    if not interface or interface.lower() in ("default", "auto", "any", "eth0", "wlan0"):
         actual_interface = None
         display_interface = "Default Adapter"
+    elif interface.lower() in ("loopback", "lo", "127.0.0.1"):
+        actual_interface = interface
+        display_interface = "Localhost (Loopback)"
     else:
         actual_interface = interface
         display_interface = interface
@@ -197,4 +200,58 @@ def system_status(db: Session = Depends(get_db)):
         "flows_analyzed": session.flows_analyzed if session else total_system_flows,
         "attacks_detected": session.attacks_detected if session else total_system_intrusions,
         "error": capture_status.get("error"),
+    }
+
+
+@router.get("/api/traffic")
+@router.get("/api/flows")
+def get_traffic(
+    limit: int = Query(default=100, ge=1, le=500),
+    status: str | None = None,
+    protocol: str | None = None,
+    db: Session = Depends(get_db),
+):
+    query = db.query(TrafficFlow)
+
+    if protocol:
+        query = query.filter(TrafficFlow.protocol == protocol.upper())
+
+    if status:
+        if status.lower() == "normal":
+            query = query.filter(TrafficFlow.prediction.ilike("%benign%"))
+        elif status.lower() in ("intrusion", "suspicious", "malicious"):
+            query = query.filter(~TrafficFlow.prediction.ilike("%benign%"))
+
+    total_count = query.count()
+    flows = query.order_by(TrafficFlow.timestamp.desc()).limit(limit).all()
+    flow_data = [f.to_dict() for f in flows]
+
+    return {
+        "count": len(flow_data),
+        "total": total_count,
+        "flows": flow_data,
+        "traffic": flow_data,
+    }
+
+
+@router.get("/api/traffic/{flow_id}")
+@router.get("/api/flows/{flow_id}")
+def get_flow_detail(flow_id: int, db: Session = Depends(get_db)):
+    flow = db.get(TrafficFlow, flow_id)
+    if not flow:
+        raise HTTPException(status_code=404, detail="Flow not found.")
+    return flow.to_dict(include_features=True)
+
+
+@router.delete("/api/traffic")
+@router.delete("/api/flows")
+def clear_traffic(db: Session = Depends(get_db)):
+    reset_capture_state()
+    db.query(Alert).delete(synchronize_session=False)
+    count = db.query(TrafficFlow).delete(synchronize_session=False)
+    db.query(MonitoringSession).delete(synchronize_session=False)
+    db.commit()
+    return {
+        "message": f"Cleared {count} traffic flow record(s) and associated alerts.",
+        "count": count,
     }

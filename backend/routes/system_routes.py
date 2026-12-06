@@ -94,6 +94,7 @@ def get_model_info():
     loaded = bool(ml_info.get("random_forest_loaded") and ml_info.get("isolation_forest_loaded"))
     return {
         "loaded": loaded,
+        "dataset": ml_info.get("dataset", "CIC-IDS2017"),
         "model": "Isolation Forest + Random Forest + TreeSHAP",
         "runtime": "Scikit-learn",
         "input_features": len(ml_info.get("features", [])),

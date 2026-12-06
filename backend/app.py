@@ -17,7 +17,6 @@ from models import MonitoringSession, get_or_create_settings, seed_default_attac
 from routes.monitoring_routes import router as monitoring_router
 from routes.incident_routes import router as incident_router
 from routes.system_routes import router as system_router
-from routes.traffic_routes import router as traffic_router
 
 
 @asynccontextmanager
@@ -60,7 +59,6 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(monitoring_router)
-    app.include_router(traffic_router)
     app.include_router(system_router)
     app.include_router(incident_router)
 

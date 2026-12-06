@@ -17,7 +17,7 @@ from security.risk_engine import calculate_contextual_risk, recommend_response
 PROGRESSION_STAGE_MAP = [
     (("scan", "portscan", "recon", "probe"), "1. Reconnaissance / Probing"),
     (("auth", "brute", "patator", "login", "4625"), "2. Credential Access / Brute Force"),
-    (("process", "powershell", "4688", "execution", "script"), "3. Execution / Process Anomaly"),
+    (("process", "powershell", "4688", "execution", "script", "web attack", "xss", "sql"), "3. Execution / Process Anomaly"),
     (("c2", "network", "bot", "ddos", "dos", "infiltration", "exfil"), "4. Suspicious Network / C2 Activity"),
 ]
 

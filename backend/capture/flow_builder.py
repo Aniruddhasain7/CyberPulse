@@ -9,7 +9,7 @@ class FlowBuilder:
     def _packet_info(packet):
         flags_int = 0
         window = 0
-        hdr_len = 20
+        transport_hdr_len = 20
 
         if packet.haslayer("TCP"):
             protocol = "TCP"
@@ -22,19 +22,19 @@ class FlowBuilder:
             win_val = getattr(packet["TCP"], "window", 0)
             window = int(win_val) if win_val is not None else 0
             dataofs_val = getattr(packet["TCP"], "dataofs", 5)
-            hdr_len = (int(dataofs_val) * 4) if dataofs_val is not None else 20
+            transport_hdr_len = (int(dataofs_val) * 4) if dataofs_val is not None else 20
 
         elif packet.haslayer("UDP"):
             protocol = "UDP"
             source_port = int(packet["UDP"].sport)
             destination_port = int(packet["UDP"].dport)
-            hdr_len = 8
+            transport_hdr_len = 8
 
         elif packet.haslayer("ICMP"):
             protocol = "ICMP"
             source_port = None
             destination_port = None
-            hdr_len = 8
+            transport_hdr_len = 8
 
         else:
             return None
@@ -44,7 +44,7 @@ class FlowBuilder:
 
         ihl_val = getattr(packet["IP"], "ihl", 5)
         ip_hdr_len = (int(ihl_val) * 4) if ihl_val is not None else 20
-        hdr_len += ip_hdr_len
+        hdr_len = transport_hdr_len
 
         return {
             "source_ip": packet["IP"].src,
@@ -55,6 +55,7 @@ class FlowBuilder:
             "flags": flags_int,
             "window": window,
             "hdr_len": hdr_len,
+            "ip_hdr_len": ip_hdr_len,
         }
 
     def _flow_key(self, info):
@@ -98,6 +99,8 @@ class FlowBuilder:
                 "bwd_header_len": 0,
                 "init_fwd_win": 0,
                 "init_bwd_win": 0,
+                "act_data_pkt_fwd": 0,
+                "min_seg_size_forward": None,
             }
 
         flow = self.flows[key]
@@ -134,6 +137,11 @@ class FlowBuilder:
             flow["fwd_lengths"].append(packet_length)
             flow["fwd_times"].append(packet_time)
             flow["fwd_header_len"] += info["hdr_len"]
+            payload_len = packet_length - info.get("ip_hdr_len", 20) - info["hdr_len"]
+            if payload_len > 0:
+                flow["act_data_pkt_fwd"] += 1
+            if flow["min_seg_size_forward"] is None or info["hdr_len"] < flow["min_seg_size_forward"]:
+                flow["min_seg_size_forward"] = info["hdr_len"]
             if psh:
                 flow["fwd_psh"] += 1
             if urg:

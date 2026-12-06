@@ -57,6 +57,9 @@ def _migrate_existing_columns():
         "traffic_flows": [
             ("mode", "VARCHAR(20) NOT NULL DEFAULT 'live'"),
             ("data_label", "VARCHAR(30) NOT NULL DEFAULT 'Live / collected'"),
+            ("urg_count", "INTEGER DEFAULT 0"),
+            ("cwe_count", "INTEGER DEFAULT 0"),
+            ("ece_count", "INTEGER DEFAULT 0"),
         ],
         "alerts": [
             ("incident_id", "INTEGER"),
@@ -74,7 +77,6 @@ def _migrate_existing_columns():
             ("correlation_window_sec", "INTEGER NOT NULL DEFAULT 300"),
             ("auto_recommend_remediation", "BOOLEAN NOT NULL DEFAULT 1"),
             ("verification_threshold_pct", "FLOAT NOT NULL DEFAULT 60.0"),
-            ("safe_test_targets_json", "TEXT"),
         ],
     }
 

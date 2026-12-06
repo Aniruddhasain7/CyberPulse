@@ -8,25 +8,8 @@ import {
   CheckCircle2,
   Gauge,
 } from "lucide-react";
-import ModeLabelBadge from "../components/ModeLabelBadge";
-import SeverityBadge from "../components/SeverityBadge";
-
-const FRIENDLY_FEATURE_NAMES = {
-  source_is_network: "Network Traffic Event",
-  source_is_auth: "Login / Auth Event",
-  source_is_process: "Program / Process Event",
-  failed_auth_count: "Failed Login Attempts",
-  dest_port_risk: "Target Port Risk Level",
-  packet_rate_log: "Packet Speed",
-  byte_rate_log: "Data Transfer Speed",
-  flow_duration_log: "Connection Duration",
-  syn_ack_ratio: "Unanswered Connection Ratio",
-  process_suspicion_score: "Suspicious Command Score",
-  off_hours_indicator: "Unusual Time of Day",
-  external_ip_flag: "External Internet Address",
-  event_frequency_per_min: "Events Per Minute",
-  rule_severity_weight: "Security Rule Severity",
-};
+import SeverityBadge, { ModeLabelBadge } from "../components/SeverityBadge";
+import { formatFeatureName } from "../services/api";
 
 function getFriendlyRiskLevel(score) {
   if (score >= 90) return { label: "Critical Risk — Block & Review Immediately", color: "text-rose-400" };
@@ -67,9 +50,9 @@ export default function IncidentAnalysis({
     { name: "Multi-Step Attack Pattern", score: factors.attack_progression?.score ?? 0, max: 10 },
   ];
 
-  const evalReport = modelInfo?.ml_pipeline?.evaluation || riskPolicy?.ml_evaluation || {};
-  const rf = evalReport?.random_forest || {};
-  const iso = evalReport?.isolation_forest || {};
+  const mlPipeline = modelInfo?.ml_pipeline || {};
+  const mlClasses = mlPipeline.classes || modelInfo?.classes || [];
+  const mlFeaturesCount = modelInfo?.input_features ?? (mlPipeline.features || []).length ?? 0;
   const riskMeta = active ? getFriendlyRiskLevel(active.risk_score) : null;
 
   return (
@@ -91,7 +74,7 @@ export default function IncidentAnalysis({
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/15 border border-purple-500/35 text-purple-300 font-semibold cursor-pointer"
           >
             <Cpu className="w-3.5 h-3.5" />
-            {showModelMetrics ? "Hide AI Accuracy" : "AI Accuracy & Risk Rules"}
+            {showModelMetrics ? "Hide Model Info" : "AI Model & Risk Rules"}
           </button>
 
           <div className="inline-flex rounded-xl bg-[#030508] p-1 border border-cyan-500/25">
@@ -115,42 +98,67 @@ export default function IncidentAnalysis({
       </div>
 
       {showModelMetrics && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 p-5 rounded-2xl border border-purple-500/30 bg-[#070b14]/90 text-xs">
-          <div className="p-4 rounded-xl bg-[#030508] border border-slate-800 space-y-2">
-            <div className="font-bold text-cyan-300">Threat Classifier (Random Forest)</div>
-            <p className="text-[11px] text-slate-400">Tested on held-out benchmark samples:</p>
-            <div className="grid grid-cols-3 gap-2">
-              <div><span className="text-slate-500 block">Accuracy</span><strong>{rf.precision ?? "-"}</strong></div>
-              <div><span className="text-slate-500 block">Caught</span><strong>{rf.recall ?? "-"}</strong></div>
-              <div><span className="text-slate-500 block">F1 Score</span><strong className="text-emerald-400">{rf.f1_score ?? "-"}</strong></div>
-              <div><span className="text-slate-500 block">False Alarms</span><strong>{rf.false_positive_rate ?? "-"}</strong></div>
-              <div><span className="text-slate-500 block">Missed</span><strong>{rf.false_negative_rate ?? "-"}</strong></div>
-              <div><span className="text-slate-500 block">Speed</span><strong>{rf.avg_detection_latency_ms ?? "-"} ms</strong></div>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#030508] border border-slate-800 space-y-2">
-            <div className="font-bold text-purple-300">Anomaly Detector (Isolation Forest)</div>
-            <p className="text-[11px] text-slate-400">Spots unusual activity vs normal baseline:</p>
-            <div className="grid grid-cols-3 gap-2">
-              <div><span className="text-slate-500 block">Precision</span><strong>{iso.precision ?? "-"}</strong></div>
-              <div><span className="text-slate-500 block">Recall</span><strong>{iso.recall ?? "-"}</strong></div>
-              <div><span className="text-slate-500 block">F1 Score</span><strong className="text-emerald-400">{iso.f1_score ?? "-"}</strong></div>
-              <div><span className="text-slate-500 block">False Alarms</span><strong>{iso.false_positive_rate ?? "-"}</strong></div>
-              <div><span className="text-slate-500 block">Missed</span><strong>{iso.false_negative_rate ?? "-"}</strong></div>
-              <div><span className="text-slate-500 block">Speed</span><strong>{iso.avg_detection_latency_ms ?? "-"} ms</strong></div>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#030508] border border-slate-800 space-y-1.5">
-            <div className="font-bold text-amber-300">How Risk Scores Work (0–100)</div>
-            {(riskPolicy?.bands || []).map((b) => (
-              <div key={b.range} className="flex justify-between gap-2 text-[11px]">
-                <span className="text-cyan-300 font-bold">{b.range}</span>
-                <span className="text-slate-400 text-right">{b.handling}</span>
+        <div className="p-5 rounded-2xl border border-purple-500/30 bg-[#070b14]/90 text-xs space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="p-4 rounded-xl bg-[#030508] border border-slate-800 space-y-2">
+              <div className="font-bold text-cyan-300">Threat Classifier (Random Forest)</div>
+              <p className="text-[11px] text-slate-400">
+                Dataset: <strong className="text-slate-200">{modelInfo?.dataset || mlPipeline.dataset || "CIC-IDS2017"}</strong>
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <div><span className="text-slate-500 block">Status</span><strong className="text-emerald-400">{mlPipeline.random_forest_loaded ? "Active" : "Offline"}</strong></div>
+                <div><span className="text-slate-500 block">Features</span><strong>{mlFeaturesCount}</strong></div>
+                <div><span className="text-slate-500 block">Classes</span><strong>{mlClasses.length}</strong></div>
+                <div><span className="text-slate-500 block">Trees</span><strong>{mlPipeline.rf_estimators || "-"}</strong></div>
+                <div><span className="text-slate-500 block">Max Depth</span><strong>{mlPipeline.rf_max_depth || "-"}</strong></div>
+                <div><span className="text-slate-500 block">Clues</span><strong>TreeSHAP</strong></div>
               </div>
-            ))}
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#030508] border border-slate-800 space-y-2">
+              <div className="font-bold text-purple-300">Anomaly Detector (Isolation Forest)</div>
+              <p className="text-[11px] text-slate-400">Spots unusual flow behavior vs benign baseline:</p>
+              <div className="grid grid-cols-3 gap-2">
+                <div><span className="text-slate-500 block">Status</span><strong className="text-emerald-400">{mlPipeline.isolation_forest_loaded ? "Active" : "Offline"}</strong></div>
+                <div><span className="text-slate-500 block">Features</span><strong>{mlFeaturesCount}</strong></div>
+                <div><span className="text-slate-500 block">Trees</span><strong>{mlPipeline.iso_estimators || "-"}</strong></div>
+                <div><span className="text-slate-500 block">Contamination</span><strong>{mlPipeline.iso_contamination ?? "-"}</strong></div>
+                <div className="col-span-2"><span className="text-slate-500 block">Mode</span><strong>Unsupervised Baseline</strong></div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#030508] border border-slate-800 space-y-1.5">
+              <div className="font-bold text-amber-300">How Risk Scores Work (0–100)</div>
+              {(riskPolicy?.bands || []).map((b) => (
+                <div key={b.range} className="flex justify-between gap-2 text-[11px]">
+                  <span className="text-cyan-300 font-bold">{b.range}</span>
+                  <span className="text-slate-400 text-right">{b.handling}</span>
+                </div>
+              ))}
+            </div>
           </div>
+
+          {mlClasses.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-[#030508] border border-slate-800 space-y-2">
+              <div className="text-[11px] font-bold text-slate-300">
+                Supported {mlClasses.length} Traffic & Attack Classes ({modelInfo?.dataset || "CIC-IDS2017"})
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {mlClasses.map((cls) => (
+                  <span
+                    key={cls}
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                      cls.toLowerCase() === "benign"
+                        ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                        : "bg-cyan-500/10 text-cyan-300 border-cyan-500/30"
+                    }`}
+                  >
+                    {cls}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -247,14 +255,19 @@ export default function IncidentAnalysis({
                     <div className="text-purple-300 font-bold flex items-center gap-1.5">
                       <Cpu className="w-4 h-4" /> Top Clues Found by AI
                     </div>
-                    <div className="text-xs text-slate-300">
-                      Classification: <strong className="text-rose-400">{active.ml_prediction}</strong> ({Math.round((active.ml_confidence || 0) * 100)}% confident)
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+                      <span>
+                        Classification: <strong className="text-rose-400">{active.ml_prediction}</strong> ({Math.round((active.ml_confidence ?? 0) * 100)}% confident)
+                      </span>
+                      <span className="text-[11px] text-purple-300 font-mono">
+                        Anomaly: {active.anomaly_score ?? 0}
+                      </span>
                     </div>
                     <div className="space-y-2 pt-1">
                       {(active.shap_top_features || []).slice(0, 5).map((f) => (
-                        <div key={f.feature} className="flex items-center gap-2 text-[11px]">
+                        <div key={f.feature} className="flex items-center gap-2 text-[11px]" title={`${f.feature}: ${f.value}`}>
                           <span className="w-40 text-slate-200 truncate">
-                            {FRIENDLY_FEATURE_NAMES[f.feature] || f.feature}
+                            {formatFeatureName(f.feature)}
                           </span>
                           <div className="flex-1 h-1.5 bg-slate-900 rounded-full overflow-hidden">
                             <div

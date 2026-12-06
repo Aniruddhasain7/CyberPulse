@@ -241,7 +241,7 @@ export default function TrafficTable({
                       </td>
 
                       <td className="py-3 px-2.5 text-slate-300 font-mono whitespace-nowrap">
-                        {Math.round((flow.confidence || 0.95) * 100)}%
+                        {Math.round((flow.confidence ?? 0.95) * 100)}%
                       </td>
 
                       <td className="py-3 px-2.5 text-center whitespace-nowrap">

@@ -10,7 +10,7 @@ import {
   Search,
   FlaskConical,
 } from "lucide-react";
-import ModeLabelBadge from "../components/ModeLabelBadge";
+import { ModeLabelBadge } from "../components/SeverityBadge";
 import {
   approveRemediation,
   executeRemediation,

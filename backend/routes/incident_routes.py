@@ -9,7 +9,6 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from detection.ml_engine import get_cyberpulse_ml_status
 from models import (
     Alert,
     AuditLog,
@@ -158,7 +157,6 @@ def get_risk_policy():
             {"range": f"{low}-{high}", "min": low, "max": high, "handling": label}
             for low, high, label in RISK_BANDS
         ],
-        "ml_evaluation": get_cyberpulse_ml_status().get("evaluation", {}),
     }
 
 
@@ -304,7 +302,6 @@ def get_report_summary(mode: str | None = None, db: Session = Depends(get_db)):
         "remediations": remediations,
         "verifications": verifications,
         "audit_logs": audit_logs,
-        "ml_evaluation": get_cyberpulse_ml_status().get("evaluation", {}),
     }
 
 

@@ -77,6 +77,9 @@ def _save_flow(session_id: int, flow: dict):
             fin_count=flags.get("fin", 0),
             rst_count=flags.get("rst", 0),
             psh_count=flags.get("psh", 0),
+            urg_count=flags.get("urg", 0),
+            cwe_count=flags.get("cwe", 0),
+            ece_count=flags.get("ece", 0),
             packet_rate=pkt_rate,
             byte_rate=byte_rate,
             prediction="Benign",
@@ -108,6 +111,25 @@ def _save_flow(session_id: int, flow: dict):
             "duration": duration,
             "syn_count": flags.get("syn", 0),
             "ack_count": flags.get("ack", 0),
+            "flow_telemetry": {
+                "destination_port": flow["destination_port"],
+                "protocol": flow["protocol"],
+                "duration": duration,
+                "fwd_lengths": fwd_lens,
+                "bwd_lengths": bwd_lens,
+                "fwd_times": flow.get("fwd_times", []),
+                "bwd_times": flow.get("bwd_times", []),
+                "all_times": flow.get("all_times", []),
+                "flags": flags,
+                "fwd_psh": flow.get("fwd_psh", 0),
+                "fwd_urg": flow.get("fwd_urg", 0),
+                "fwd_header_len": flow.get("fwd_header_len", 0),
+                "bwd_header_len": flow.get("bwd_header_len", 0),
+                "init_fwd_win": flow.get("init_fwd_win", 0),
+                "init_bwd_win": flow.get("init_bwd_win", 0),
+                "act_data_pkt_fwd": flow.get("act_data_pkt_fwd", 0),
+                "min_seg_size_forward": flow.get("min_seg_size_forward") or 20,
+            },
             "details": f"{flow['protocol']} flow {src_ip}:{flow['source_port']} -> {dst_ip}:{flow['destination_port']} ({packet_count} pkts, {byte_count} bytes)",
         }
         ev_row, incident = process_raw_event(
@@ -119,7 +141,9 @@ def _save_flow(session_id: int, flow: dict):
 
         pred = ev_row.ml_prediction or "Benign"
         conf = float(ev_row.ml_confidence or 0.95)
-        is_threat = (pred.strip().lower() not in ("benign", "normal")) and (conf >= threshold)
+        is_threat = (pred.strip().lower() not in ("benign", "normal")) and (
+            conf >= threshold or ev_row.incident_id is not None
+        )
         traffic.prediction = pred if is_threat else "Benign"
         traffic.confidence = conf
         traffic.features_json = ev_row.features_json or {}
@@ -147,6 +171,7 @@ def _capture_worker(interface: str | None, session_id: int):
     try:
         settings = get_or_create_settings(db)
         timeout = settings.flow_idle_timeout if settings else 5
+        promisc = bool(settings.promiscuous_mode) if settings else True
     finally:
         db.close()
 
@@ -181,6 +206,7 @@ def _capture_worker(interface: str | None, session_id: int):
                     iface=real_iface,
                     prn=process_packet,
                     store=False,
+                    promisc=promisc,
                     timeout=0.25,
                     stop_filter=lambda packet: _stop_event.is_set(),
                 )

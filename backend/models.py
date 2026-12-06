@@ -83,6 +83,9 @@ class TrafficFlow(Base):
     fin_count = Column(Integer, nullable=True, default=0)
     rst_count = Column(Integer, nullable=True, default=0)
     psh_count = Column(Integer, nullable=True, default=0)
+    urg_count = Column(Integer, nullable=True, default=0)
+    cwe_count = Column(Integer, nullable=True, default=0)
+    ece_count = Column(Integer, nullable=True, default=0)
     features_json = Column(JSON, nullable=True)
 
     monitoring_session = relationship("MonitoringSession", back_populates="traffic_flows")
@@ -119,6 +122,9 @@ class TrafficFlow(Base):
                 "fin": self.fin_count or 0,
                 "rst": self.rst_count or 0,
                 "psh": self.psh_count or 0,
+                "urg": self.urg_count or 0,
+                "cwe": self.cwe_count or 0,
+                "ece": self.ece_count or 0,
             },
             "prediction": self.prediction,
             "confidence": round(float(self.confidence or 0.0), 4),
@@ -519,7 +525,6 @@ class SystemSettings(Base):
     correlation_window_sec = Column(Integer, nullable=False, default=300)
     auto_recommend_remediation = Column(Boolean, nullable=False, default=True)
     verification_threshold_pct = Column(Float, nullable=False, default=60.0)
-    safe_test_targets_json = Column(Text, nullable=True)
 
     def to_dict(self):
         return {

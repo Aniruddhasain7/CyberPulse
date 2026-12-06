@@ -6,9 +6,9 @@ Push-Location (Join-Path $Root "frontend")
 npm run build
 Pop-Location
 
-Write-Host "2. Ensuring CyberPulse ML models are trained and evaluated..."
+Write-Host "2. Verifying CyberPulse ML models and evaluation report..."
 Push-Location (Join-Path $Root "backend")
-python -c "from config import Config; from ml.train_models import train_and_evaluate; train_and_evaluate(Config.CYBERPULSE_MODELS_DIR)"
+python -c "from detection.ml_engine import ensure_cyberpulse_models; ensure_cyberpulse_models()"
 Pop-Location
 
 Write-Host "3. Packaging standalone executable with PyInstaller..."

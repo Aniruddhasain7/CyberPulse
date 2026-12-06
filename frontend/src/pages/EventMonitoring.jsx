@@ -9,27 +9,9 @@ import {
   X,
   Cpu,
 } from "lucide-react";
-import ModeLabelBadge from "../components/ModeLabelBadge";
-import SeverityBadge from "../components/SeverityBadge";
+import SeverityBadge, { ModeLabelBadge } from "../components/SeverityBadge";
 import TrafficTable from "../components/TrafficTable";
-import { fetchEventDetail } from "../services/api";
-
-const FRIENDLY_FEATURE_NAMES = {
-  source_is_network: "Network Traffic Event",
-  source_is_auth: "Login / Auth Event",
-  source_is_process: "Program / Process Event",
-  failed_auth_count: "Failed Login Attempts",
-  dest_port_risk: "Target Port Risk Level",
-  packet_rate_log: "Packet Speed",
-  byte_rate_log: "Data Transfer Speed",
-  flow_duration_log: "Connection Duration",
-  syn_ack_ratio: "Unanswered Connection Ratio",
-  process_suspicion_score: "Suspicious Command Score",
-  off_hours_indicator: "Unusual Time of Day",
-  external_ip_flag: "External Internet Address",
-  event_frequency_per_min: "Events Per Minute",
-  rule_severity_weight: "Security Rule Severity",
-};
+import { fetchEventDetail, formatFeatureName } from "../services/api";
 
 export default function EventMonitoring({
   events = [],
@@ -44,10 +26,13 @@ export default function EventMonitoring({
   const [subTab, setSubTab] = useState("normalized");
   const [modeFilter, setModeFilter] = useState("ALL");
   const [sevFilter, setSevFilter] = useState("ALL");
+  const [classFilter, setClassFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [showEventFeatures, setShowEventFeatures] = useState(false);
 
   const openEventDetail = async (ev) => {
+    setShowEventFeatures(false);
     setSelectedEvent(ev);
     try {
       const full = await fetchEventDetail(ev.id);
@@ -55,9 +40,18 @@ export default function EventMonitoring({
     } catch {}
   };
 
+  const uniqueClasses = Array.from(
+    new Set(events.map((e) => e.ml_prediction).filter(Boolean))
+  ).sort();
+
   const filteredEvents = events.filter((e) => {
     if (modeFilter !== "ALL" && String(e.mode).toLowerCase() !== modeFilter.toLowerCase()) return false;
     if (sevFilter !== "ALL" && String(e.severity).toLowerCase() !== sevFilter.toLowerCase()) return false;
+    if (classFilter === "THREATS") {
+      if (String(e.ml_prediction || "Benign").toLowerCase() === "benign") return false;
+    } else if (classFilter !== "ALL") {
+      if (String(e.ml_prediction || "") !== classFilter) return false;
+    }
     if (search) {
       const t = search.toLowerCase();
       return (
@@ -174,6 +168,19 @@ export default function EventMonitoring({
                 ))}
               </div>
 
+              <select
+                value={classFilter}
+                onChange={(e) => setClassFilter(e.target.value)}
+                className="bg-[#030508] border border-cyan-500/20 rounded-xl px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-cyan-400 cursor-pointer"
+                aria-label="Filter by AI Verdict"
+              >
+                <option value="ALL">All Verdicts</option>
+                <option value="THREATS">Threats Only</option>
+                {uniqueClasses.map((cls) => (
+                  <option key={cls} value={cls}>{cls}</option>
+                ))}
+              </select>
+
               <div className="inline-flex rounded-xl bg-[#030508] p-1 border border-cyan-500/20">
                 {["ALL", "Critical", "High", "Medium", "Low"].map((sv) => (
                   <button
@@ -229,8 +236,8 @@ export default function EventMonitoring({
                       </td>
                       <td className="py-2.5 px-3"><SeverityBadge severity={ev.severity} /></td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
-                        <div className={`font-semibold ${ev.ml_prediction !== "Benign" ? "text-rose-400" : "text-emerald-400"}`}>
-                          {ev.ml_prediction === "Benign" ? "Safe / Normal" : ev.ml_prediction} ({Math.round((ev.ml_confidence || 0) * 100)}%)
+                        <div className={`font-semibold ${String(ev.ml_prediction || "Benign").toLowerCase() !== "benign" ? "text-rose-400" : "text-emerald-400"}`}>
+                          {String(ev.ml_prediction || "Benign").toLowerCase() === "benign" ? "Safe / Normal" : ev.ml_prediction} ({Math.round((ev.ml_confidence ?? 0) * 100)}%)
                         </div>
                         <div className="text-[11px] text-slate-400">
                           {ev.is_anomaly ? "Unusual pattern detected" : "Normal pattern"}
@@ -311,8 +318,33 @@ export default function EventMonitoring({
                   <div><span className="text-slate-500">From IP:</span> {selectedEvent.source_ip || "-"}</div>
                   <div><span className="text-slate-500">To IP:</span> {selectedEvent.destination_ip || "-"}{selectedEvent.destination_port ? `:${selectedEvent.destination_port}` : ""}</div>
                   <div><span className="text-slate-500">Linked Threat:</span> {selectedEvent.incident_id ? `Threat #${selectedEvent.incident_id}` : "None (Safe)"}</div>
+                  <div><span className="text-slate-500">AI Verdict:</span> <strong className={String(selectedEvent.ml_prediction || "Benign").toLowerCase() === "benign" ? "text-emerald-400" : "text-rose-400"}>{selectedEvent.ml_prediction}</strong> ({Math.round((selectedEvent.ml_confidence ?? 0) * 100)}%)</div>
+                  <div><span className="text-slate-500">Anomaly Score:</span> <strong className={selectedEvent.is_anomaly ? "text-amber-300" : "text-slate-300"}>{selectedEvent.anomaly_score ?? 0}</strong> ({selectedEvent.is_anomaly ? "Anomalous" : "Normal"})</div>
                 </div>
               </div>
+
+              {selectedEvent.features && Object.keys(selectedEvent.features).length > 0 && (
+                <div className="rounded-xl bg-[#030508] border border-slate-800 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowEventFeatures(!showEventFeatures)}
+                    className="w-full p-3 text-left text-xs font-bold text-cyan-300 flex items-center justify-between hover:bg-cyan-500/5 cursor-pointer"
+                  >
+                    <span>Extracted Flow Features ({Object.keys(selectedEvent.features).length})</span>
+                    <span className="text-[11px] text-slate-400">{showEventFeatures ? "Hide" : "Show"}</span>
+                  </button>
+                  {showEventFeatures && (
+                    <div className="max-h-56 overflow-y-auto border-t border-slate-800 divide-y divide-slate-800/60">
+                      {Object.entries(selectedEvent.features).map(([k, v]) => (
+                        <div key={k} className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                          <span className="text-slate-300 truncate">{formatFeatureName(k)} <span className="text-slate-500">({k})</span></span>
+                          <span className="font-mono text-cyan-300 shrink-0">{typeof v === "number" && !Number.isInteger(v) ? v.toFixed(4) : String(v)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {Array.isArray(selectedEvent.shap_explanation) && selectedEvent.shap_explanation.length > 0 && (
                 <div className="p-4 rounded-xl bg-[#030508] border border-purple-500/30 space-y-2.5">
@@ -323,7 +355,7 @@ export default function EventMonitoring({
                     {selectedEvent.shap_explanation.map((item) => (
                       <div key={item.feature} className="flex items-center justify-between gap-3 text-xs">
                         <span className="text-slate-200 w-48 truncate">
-                          {FRIENDLY_FEATURE_NAMES[item.feature] || item.feature}
+                          {formatFeatureName(item.feature)}
                         </span>
                         <div className="flex-1 h-2 bg-slate-900 rounded-full overflow-hidden">
                           <div
