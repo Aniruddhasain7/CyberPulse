@@ -4,6 +4,8 @@
 
 NetGuard AI is a local-first security operations dashboard that combines Windows telemetry, network-flow analysis, machine learning, incident correlation, contextual risk scoring, and reversible Windows Defender Firewall controls. It supports live monitoring and a clearly labeled demo simulator, and sends both modes through the same analysis and response pipeline.
 
+## Download & Releases
+
 <p align="left">
   <a href="https://github.com/Aniruddhasain7/NetGuard-AI/releases/latest/download/NetGuardAI-Setup-2.0.0.exe">
     <img src="https://img.shields.io/badge/Download_for_Windows-NetGuardAI--Setup--2.0.0.exe-10B981?style=for-the-badge&logo=windows&logoColor=white" alt="Download NetGuard AI for Windows" />
