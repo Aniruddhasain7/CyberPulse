@@ -13,11 +13,6 @@ NetGuard AI is a local-first security operations dashboard that combines Windows
   </a>
 </p>
 
-- **Direct installer:** [NetGuardAI-Setup-2.0.0.exe](https://github.com/Aniruddhasain7/NetGuard-AI/releases/latest/download/NetGuardAI-Setup-2.0.0.exe)
-- **All releases:** [GitHub Releases](https://github.com/Aniruddhasain7/NetGuard-AI/releases/latest)
-- **Dashboard:** `http://127.0.0.1:5000`
-- **Platform:** Windows 10/11 64-bit
-
 ---
 
 ## Contents
@@ -980,8 +975,3 @@ Contributions should keep the unified pipeline intact:
 
 Before adding or replacing model artifacts, keep the 70 active feature names and 12-class labels compatible with `ml_engine.py`. Updating the training notebook, model files, frontend model display, and tests together is strongly recommended.
 
----
-
-## License
-
-A license file is not currently included in this repository. Consult the repository owner before reuse, redistribution, or modification.
