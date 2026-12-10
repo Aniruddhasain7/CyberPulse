@@ -36,6 +36,54 @@ def _is_already_running(url: str) -> bool:
         return False
 
 
+def _find_icon_path() -> str | None:
+    ico_candidates = [
+        Config.BUNDLE_DIR / "netguard_ai.ico",
+        Config.BASE_DIR.parent / "installer" / "netguard_ai.ico",
+    ]
+    for ico in ico_candidates:
+        if ico.exists():
+            return str(ico)
+    return None
+
+
+def _focus_existing_window(title: str = "NetGuard AI") -> bool:
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+
+        user32 = ctypes.windll.user32
+        hwnd = user32.FindWindowW(None, title)
+        if not hwnd:
+            return False
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        user32.SetForegroundWindow(hwnd)
+        return True
+    except Exception:
+        return False
+
+
+def _wait_for_server_ready(
+    url: str,
+    stop_flag: threading.Event,
+    server_thread: threading.Thread,
+    timeout: float = 15.0,
+) -> bool:
+    health_url = f"{url}/api/health"
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if stop_flag.is_set() or not server_thread.is_alive():
+            return False
+        try:
+            with urllib.request.urlopen(health_url, timeout=1.0) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.2)
+    return False
+
+
 def _open_browser_when_ready(url: str, stop_flag: threading.Event | None = None):
     health_url = f"{url}/api/health"
     for _ in range(60):
@@ -48,6 +96,49 @@ def _open_browser_when_ready(url: str, stop_flag: threading.Event | None = None)
                     return
         except Exception:
             time.sleep(0.25)
+
+
+def _run_desktop_webview(
+    url: str,
+    stop_flag: threading.Event,
+    server_thread: threading.Thread,
+) -> bool:
+    if not _wait_for_server_ready(url, stop_flag, server_thread):
+        return False
+
+    import webview
+
+    webview.settings["ALLOW_DOWNLOADS"] = True
+    webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+
+    from pathlib import Path
+
+    local_app_data = os.getenv("LOCALAPPDATA")
+    storage_dir = (
+        Path(local_app_data) / "NetGuard AI" / "webview"
+        if local_app_data
+        else Config.DATA_DIR / "webview"
+    )
+    storage_dir.mkdir(parents=True, exist_ok=True)
+
+    webview.create_window(
+        "NetGuard AI",
+        url=url,
+        width=1360,
+        height=860,
+        min_size=(1024, 680),
+        background_color="#050810",
+        text_select=True,
+    )
+
+    gui = "edgechromium" if sys.platform == "win32" else None
+    webview.start(
+        gui=gui,
+        private_mode=False,
+        storage_path=str(storage_dir),
+        icon=_find_icon_path(),
+    )
+    return True
 
 
 def _run_desktop_window(
@@ -65,17 +156,12 @@ def _run_desktop_window(
     root.configure(bg="#050810")
 
     # Set window icon if available
-    ico_candidates = [
-        Config.BUNDLE_DIR / "netguard_ai.ico",
-        Config.BASE_DIR.parent / "installer" / "netguard_ai.ico",
-    ]
-    for ico in ico_candidates:
-        if ico.exists():
-            try:
-                root.iconbitmap(str(ico))
-                break
-            except Exception:
-                pass
+    ico_path = _find_icon_path()
+    if ico_path:
+        try:
+            root.iconbitmap(ico_path)
+        except Exception:
+            pass
 
     title_lbl = tk.Label(
         root,
@@ -188,28 +274,29 @@ def _run_desktop_window(
 
 def main():
     parser = argparse.ArgumentParser(description="NetGuard AI Standalone Launcher")
-    parser.add_argument("--headless", action="store_true", help="Run without desktop control window")
-    parser.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
+    parser.add_argument("--headless", action="store_true", help="Run without desktop window")
+    parser.add_argument("--no-browser", action="store_true", help="Do not auto-open dashboard window or browser")
+    parser.add_argument(
+        "--browser",
+        action="store_true",
+        help="Open dashboard in default web browser with Tkinter control window instead of native desktop window",
+    )
     args = parser.parse_args()
 
     url = f"http://{Config.HOST}:{Config.PORT}"
 
-    # Single-instance guard: if already running, open dashboard and exit cleanly
+    # Single-instance guard: if already running, focus existing window (or open browser) and exit cleanly
     if _is_already_running(url):
-        print(f"[NetGuard AI] Already running at {url}. Opening dashboard...")
+        print(f"[NetGuard AI] Already running at {url}.")
         if not args.no_browser:
-            webbrowser.open(url)
+            if args.browser or not _focus_existing_window("NetGuard AI"):
+                webbrowser.open(url)
         return
 
     print(f"[NetGuard AI] Starting standalone server at {url}")
     print(f"[NetGuard AI] Local SQLite DB: {Config.DB_PATH}")
 
     stop_flag = threading.Event()
-    if not args.no_browser:
-        threading.Thread(
-            target=_open_browser_when_ready, args=(url, stop_flag), daemon=True
-        ).start()
-
     uv_config = uvicorn.Config(
         app,
         host=Config.HOST,
@@ -227,11 +314,26 @@ def main():
     server_thread.start()
 
     try:
-        _run_desktop_window(url, server, stop_flag, server_thread)
-    except Exception:
-        # Fallback if display/Tk unavailable
-        while server_thread.is_alive():
-            time.sleep(0.5)
+        used_webview = False
+        if not args.browser and not args.no_browser:
+            try:
+                used_webview = _run_desktop_webview(url, stop_flag, server_thread)
+            except Exception as exc:
+                print(
+                    f"[NetGuard AI] Desktop webview unavailable ({exc}); falling back to browser launcher."
+                )
+
+        if not used_webview:
+            if not args.no_browser and server_thread.is_alive():
+                threading.Thread(
+                    target=_open_browser_when_ready, args=(url, stop_flag), daemon=True
+                ).start()
+            try:
+                _run_desktop_window(url, server, stop_flag, server_thread)
+            except Exception:
+                # Fallback if display/Tk unavailable
+                while server_thread.is_alive():
+                    time.sleep(0.5)
     finally:
         stop_flag.set()
         server.should_exit = True

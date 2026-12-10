@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 block_cipher = None
 ROOT = Path(SPECPATH).parent
@@ -10,6 +10,7 @@ ICON_PATH = ROOT / "installer" / "netguard_ai.ico"
 
 datas = [
     (str(BACKEND / "ml" / "netguard_ai_models"), "ml/netguard_ai_models"),
+    *collect_data_files("webview"),
 ]
 if ICON_PATH.exists():
     datas.append((str(ICON_PATH), "."))
@@ -19,7 +20,7 @@ if FRONTEND_DIST.exists():
 a = Analysis(
     [str(BACKEND / "launcher.py")],
     pathex=[str(BACKEND)],
-    binaries=[],
+    binaries=collect_dynamic_libs("webview"),
     datas=datas,
     hiddenimports=[
         "uvicorn.logging",
@@ -30,6 +31,13 @@ a = Analysis(
         "sklearn.ensemble._iforest",
         "sklearn.ensemble._forest",
         "tkinter",
+        "webview",
+        "webview.platforms.winforms",
+        "webview.platforms.edgechromium",
+        "pythonnet",
+        "clr_loader",
+        "bottle",
+        "proxy_tools",
         *collect_submodules("numpy._core"),
     ],
     hookspath=[],
