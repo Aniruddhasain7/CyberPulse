@@ -4,7 +4,7 @@
 
 NetGuard AI is a local-first security operations dashboard that combines Windows telemetry, network-flow analysis, machine learning, incident correlation, contextual risk scoring, and reversible Windows Defender Firewall controls. It supports live monitoring and a clearly labeled demo simulator, and sends both modes through the same analysis and response pipeline.
 
-## Download & Releases
+## Download and releases
 
 <p align="left">
   <a href="https://github.com/Aniruddhasain7/NetGuard-AI/releases/latest/download/NetGuardAI-Setup-2.0.0.exe">
@@ -17,35 +17,63 @@ NetGuard AI is a local-first security operations dashboard that combines Windows
 
 ---
 
-## Contents
+## Table of contents
 
-- [What NetGuard AI Does](#what-netguard-ai-does)
-- [How It Works](#how-it-works)
-- [System Architecture](#system-architecture)
-- [Live and Demo Modes](#live-and-demo-modes)
-- [Dashboard Guide](#dashboard-guide)
+- [Quick start](#quick-start)
+- [Features](#features)
+- [Live and demo modes](#live-and-demo-modes)
+- [Dashboard guide](#dashboard-guide)
 - [Detection and AI](#detection-and-ai)
-- [Incident Correlation and Risk](#incident-correlation-and-risk)
-- [Remediation and Verification](#remediation-and-verification)
-- [Data, Storage, and Privacy](#data-storage-and-privacy)
+- [Incidents and risk](#incidents-and-risk)
+- [Remediation and verification](#remediation-and-verification)
+- [Data, storage, and privacy](#data-storage-and-privacy)
 - [Installation](#installation)
-- [Local Development](#local-development)
+- [Local development](#local-development)
 - [Configuration](#configuration)
 - [REST API](#rest-api)
-- [Project Structure](#project-structure)
-- [Building the Windows Installer](#building-the-windows-installer)
+- [Project structure](#project-structure)
+- [Build and release](#build-and-release)
 - [Testing](#testing)
 - [Troubleshooting](#troubleshooting)
-- [Security and Operational Boundaries](#security-and-operational-boundaries)
-- [Technology Stack](#technology-stack)
-- [Release Process](#release-process)
+- [Security notes](#security-notes)
+- [Technology stack](#technology-stack)
 - [Limitations](#limitations)
 - [Contributing](#contributing)
 - [License](#license)
 
+## Quick start
+
+### Install on Windows
+
+1. Download and run the [latest Windows installer](https://github.com/Aniruddhasain7/NetGuard-AI/releases/latest).
+2. Open NetGuard AI from the Start menu or desktop shortcut.
+3. Choose **Demo** to explore sample scenarios, or **Live** to collect local telemetry.
+
+For live packet capture, install Npcap and grant the required permissions. Windows Firewall changes always require operator approval.
+
+### Run from source
+
+Requirements: Python 3.11+, Node.js 20+, and npm.
+
+```powershell
+# Terminal 1: backend
+cd backend
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app:app --host 127.0.0.1 --port 5000 --reload
+
+# Terminal 2: frontend
+cd frontend
+npm ci
+npm run dev
+```
+
+Open `http://127.0.0.1:5173` in your browser. See [Local development](#local-development) for details.
+
 ---
 
-## What NetGuard AI Does
+## Features
 
 NetGuard AI provides an end-to-end defensive workflow:
 
@@ -64,7 +92,7 @@ It is designed as an analyst assistant and local monitoring tool, not an autonom
 
 ---
 
-## How It Works
+## How it works
 
 Every source is converted into a `NormalizedEvent` and processed through the same core stages.
 
@@ -181,7 +209,7 @@ A successful result marks the incident `Contained`; a failed or continuing-activ
 
 ---
 
-## System Architecture
+## System architecture
 
 ```mermaid
 flowchart TD
@@ -229,7 +257,7 @@ The backend is also the single server in the standalone build. FastAPI serves th
 
 ---
 
-## Live and Demo Modes
+## Live and demo modes
 
 ### Live mode
 
@@ -264,7 +292,7 @@ The demo target addresses use RFC 5737 documentation networks such as `198.51.10
 
 ---
 
-## Dashboard Guide
+## Dashboard guide
 
 ### Overview
 
@@ -386,7 +414,7 @@ For Random Forest predictions, each feature receives an approximate normalized c
 
 ---
 
-## Incident Correlation and Risk
+## Incidents and risk
 
 Correlated incidents store:
 
@@ -407,7 +435,7 @@ Incident statuses include open workflows such as `Open`, `Investigating`, `Remed
 
 ---
 
-## Remediation and Verification
+## Remediation and verification
 
 ### Target safety
 
@@ -461,7 +489,7 @@ An active rule plus sufficient reduction produces `Contained`. Continuing activi
 
 ---
 
-## Data, Storage, and Privacy
+## Data, storage, and privacy
 
 ### Source mode
 
@@ -535,7 +563,7 @@ Uninstalling an app normally does not remove the local database unless separatel
 
 ---
 
-## Local Development
+## Local development
 
 ### Prerequisites
 
@@ -698,7 +726,7 @@ FastAPI also exposes interactive API documentation at `/docs` and `/redoc`.
 
 ---
 
-## Project Structure
+## Project structure
 
 ```text
 NetGuard-AI/
@@ -751,7 +779,7 @@ NetGuard-AI/
 
 ---
 
-## Building the Windows Installer
+## Build and release
 
 ### Manual build
 
@@ -897,7 +925,7 @@ NetGuard AI performs additive SQLite column migrations at startup. Preserve a ba
 
 ---
 
-## Security and Operational Boundaries
+## Security notes
 
 - The app binds to loopback by default.
 - CORS currently permits cross-origin requests.
@@ -912,7 +940,7 @@ NetGuard AI performs additive SQLite column migrations at startup. Preserve a ba
 
 ---
 
-## Technology Stack
+## Technology stack
 
 | Layer | Technology | Role |
 |---|---|---|
@@ -932,7 +960,7 @@ NetGuard AI performs additive SQLite column migrations at startup. Preserve a ba
 
 ---
 
-## Release Process
+## Release process
 
 1. Update the application version in `backend/app.py`, `installer/NetGuardAISetup.iss`, and the README/download links as needed.
 2. Build and test frontend and backend changes.
