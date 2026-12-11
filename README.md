@@ -21,6 +21,8 @@ NetGuard AI is a local-first security operations dashboard that combines Windows
 
 - [Quick start](#quick-start)
 - [Features](#features)
+- [How it works](#how-it-works)
+- [System architecture](#system-architecture)
 - [Live and demo modes](#live-and-demo-modes)
 - [Dashboard guide](#dashboard-guide)
 - [Detection and AI](#detection-and-ai)
@@ -37,6 +39,7 @@ NetGuard AI is a local-first security operations dashboard that combines Windows
 - [Troubleshooting](#troubleshooting)
 - [Security notes](#security-notes)
 - [Technology stack](#technology-stack)
+- [Release process](#release-process)
 - [Limitations](#limitations)
 - [Contributing](#contributing)
 - [License](#license)
@@ -56,6 +59,9 @@ For live packet capture, install Npcap and grant the required permissions. Windo
 Requirements: Python 3.11+, Node.js 20+, and npm.
 
 ```powershell
+git clone https://github.com/Aniruddhasain7/NetGuard-AI.git
+cd NetGuard-AI
+
 # Terminal 1: backend
 cd backend
 py -3.11 -m venv .venv
@@ -101,7 +107,7 @@ Every source is converted into a `NormalizedEvent` and processed through the sam
 **Live Windows Event Logs**
 
 - Reads the local `Security`, `System`, and `Application` channels through `pywin32` when available.
-- Maps Event IDs such as `4625`, `4624`, `4648`, `4688`, `4720`, `4732`, `7045`, and `1102`.
+- Maps Event IDs such as `4625`, `4624`, `4648`, `4672`, `4688`, `4720`, `4732`, `7045`, and `1102`.
 - Skips records already ingested, identified by a stable external event ID.
 - Reports channel access restrictions instead of silently failing; elevated access may be required for some Security logs.
 
@@ -503,7 +509,8 @@ The standalone app stores persistent data under:
 %LOCALAPPDATA%\NetGuard AI\
 ├── netguard_ai.db
 ├── netguard_ai.log
-└── netguard_ai_models\   (fallback model location)
+├── netguard_ai_models\   (fallback model location)
+└── webview\              (Edge WebView2 profile and storage)
 ```
 
 The database uses WAL journal mode and foreign-key enforcement.
@@ -547,7 +554,7 @@ Steps:
 1. Download the installer.
 2. Run it and follow the setup wizard.
 3. Launch NetGuard AI from the Start menu or desktop shortcut.
-4. Use the small desktop control window to open the dashboard, access the data folder, or stop the app.
+4. NetGuard AI starts the local server and opens the dashboard in a native Edge WebView2 desktop window (`pywebview`). Launching again while running focuses the existing window; if WebView2 is unavailable, it falls back to a small Tkinter control window and your default web browser.
 
 The installer installs without a system-wide database service or Docker.
 
@@ -612,6 +619,21 @@ npm run build
 ```
 
 The production bundle is written to `frontend/dist`. The FastAPI app automatically serves it when present.
+
+### Run the standalone desktop launcher
+
+Once `frontend/dist` is built (or to test the packaged startup flow directly from source):
+
+```powershell
+cd backend
+python launcher.py
+```
+
+Supported launcher flags:
+
+- `--browser`: Open the dashboard in the default web browser with the Tkinter control window instead of the Edge WebView2 window.
+- `--no-browser`: Start the server and Tkinter control window without automatically opening a dashboard window or browser tab.
+- `--headless`: Run the FastAPI/Uvicorn server only without any desktop window.
 
 ---
 
@@ -724,6 +746,13 @@ The API is available at `/api` in normal source and installer runs. Core endpoin
 
 FastAPI also exposes interactive API documentation at `/docs` and `/redoc`.
 
+Compatibility aliases are also active for legacy clients:
+
+- `/api/sniffer/start` and `/api/sniffer/stop` → `/api/monitoring/start` and `/api/monitoring/stop`
+- `/api/status` → `/api/monitoring/status`
+- `/api/flows` and `/api/flows/{id}` → `/api/traffic` and `/api/traffic/{id}`
+- `/api/system/settings` and `/api/system/settings/reset` → `/api/settings` and `/api/settings/reset`
+
 ---
 
 ## Project structure
@@ -762,13 +791,19 @@ NetGuard-AI/
 │   └── tests/
 │       └── test_netguard_pipeline.py
 ├── frontend/
+│   ├── public/
+│   │   └── logo.png
 │   ├── src/
 │   │   ├── App.jsx                    # State orchestration and refresh loop
+│   │   ├── index.css                  # Tailwind CSS entry styles
+│   │   ├── main.jsx                   # React root mount
 │   │   ├── components/                # Navigation, charts, tables, notifications
 │   │   ├── pages/                     # Dashboard and operational pages
 │   │   ├── services/api.js            # REST client and feature formatting
 │   │   └── utils/notifications.js     # Browser and sound notifications
-│   └── package.json
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
 ├── installer/
 │   ├── build_windows.ps1
 │   ├── NetGuardAI.spec
@@ -858,6 +893,7 @@ The test suite uses an isolated temporary SQLite database and covers:
 - Rollback
 - JSON, CSV, and HTML report exports
 - UAC cancellation and live-firewall success handling
+- Notification settings persistence, validation, and reset
 
 Run frontend checks:
 
@@ -953,7 +989,7 @@ NetGuard AI performs additive SQLite column migrations at startup. Preserve a ba
 | Data | NumPy, Pandas, Joblib | Feature vectors and model artifacts |
 | Network | Scapy | Live packet capture and flow aggregation |
 | Windows | pywin32, PowerShell, NetSecurity | Event logs and firewall controls |
-| Desktop | Tkinter | Standalone desktop control window |
+| Desktop | pywebview (Edge WebView2), Tkinter | Native desktop dashboard window and fallback control window |
 | Packaging | PyInstaller, Inno Setup 6 | Windows executable and installer |
 | CI/CD | GitHub Actions | Tests and release packaging |
 | Testing | unittest, FastAPI TestClient, httpx | Pipeline and API verification |
@@ -1004,4 +1040,10 @@ Contributions should keep the unified pipeline intact:
 6. Run backend tests and frontend lint/build before submitting changes.
 
 Before adding or replacing model artifacts, keep the 70 active feature names and 12-class labels compatible with `ml_engine.py`. Updating the training notebook, model files, frontend model display, and tests together is strongly recommended.
+
+---
+
+## License
+
+This repository does not currently include a `LICENSE` file. All rights remain with the repository authors unless a license is added; please contact the maintainers before redistributing or using this project outside personal evaluation.
 
